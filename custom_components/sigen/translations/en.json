@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Available maximum discharging power"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Grid phase A current"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Grid phase B current"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Grid phase C current"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Grid phase A voltage"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Grid phase B voltage"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Grid phase C voltage"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Grid phase A active power"
       },

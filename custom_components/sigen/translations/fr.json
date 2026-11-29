@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Puissance de décharge maximale disponible"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Courant de la phase A du réseau"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Courant de la phase B du réseau"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Courant de la phase C du réseau"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Tension de la phase A du réseau"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Tension de la phase B du réseau"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Tension de la phase C du réseau"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Puissance active phase du réseau A"
       },

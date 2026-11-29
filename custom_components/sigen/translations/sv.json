@@ -746,6 +746,24 @@
           "environmental_abnormality": "Avvikande omgivningsförhållanden"
         }
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Elnät fas A ström"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Elnät fas B ström"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Elnät fas C ström"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Elnät fas A spänning"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Elnät fas B spänning"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Elnät fas C spänning"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Elnät fas A aktiv effekt"
       },

@@ -242,9 +242,14 @@ status or a recognized alarm. These attributes use stable keys in every language
   control unavailable.
 - PSS (Packaged Substation System) and PID (Potential Induced Degradation)
   devices from Modbus protocol V2.9 are excluded because they cannot be tested.
-- The Sigen app's grid-side details are not fully exposed through documented
-  local Modbus registers. The older grid phase voltage/current sensors were
-  removed because they are no longer documented in protocol V2.9.
+- Starting with 2.1.0b1, supported V2.10 firmware can provide grid voltage
+  and current for each phase. Enable those sensors on the Sigen Plant device.
+  Each register is discovered independently.
+- V2.10 specifies that the ESS charging, ESS discharging and PV power limits
+  apply when the global enable register is on or the plant is in Remote EMS
+  mode. Stored setpoints remain readable when inactive. Confirm actual power
+  flow on your firmware before relying on those limits. The new holding
+  registers are available as read-only diagnostic data in this beta.
 - Modbus exception code **2** means an illegal data address. The integration
   skips confirmed unsupported registers; a timeout does not prove a register is
   unsupported. Include diagnostics to distinguish discovery from communication

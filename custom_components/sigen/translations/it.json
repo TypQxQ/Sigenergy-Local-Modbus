@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Potenza massima disponibile di scarica"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Corrente della fase A di rete"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Corrente della fase B di rete"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Corrente della fase C di rete"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Tensione della fase A di rete"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Tensione della fase B di rete"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Tensione della fase C di rete"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Potenza attiva fase A di rete"
       },

@@ -97,9 +97,9 @@ sensor and the phases named in the row.
 - The **ride-through** and **frequency response** controls in this guide
   list **SigenStor or Sigen Hybrid**.
 
-The model labels follow Sigenergy's V2.9 reference. Check **When it applies**
-for any mode or wiring requirement and **Default** to see whether you need
-to enable the entity in Home Assistant.
+The model labels follow Sigenergy's V2.9 reference and the V2.10 notes for
+the grid phase current and voltage sensors. Check **When it applies** for
+mode or wiring requirements and **Default** for entity activation in Home Assistant.
 
 ## Home Assistant actions
 
@@ -177,9 +177,9 @@ power flows. If Home Assistant shows
 
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
-| ESS maximum charging power limit | `number.set_value` | Set how fast the battery is allowed to charge. Home Assistant offers 0 to 100 kW, up to the battery's rated charging power. | All EMS modes | ESS | Disabled |
-| ESS maximum discharging power limit | `number.set_value` | Set how fast the battery is allowed to supply power. Home Assistant offers 0 to 100 kW, up to the battery's rated discharging power. | All EMS modes | ESS | Disabled |
-| PV maximum power limit | `number.set_value` | Set the maximum power the system can take from the solar panels. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid | Disabled |
+| ESS maximum charging power limit | `number.set_value` | Set how fast the battery is allowed to charge. Home Assistant offers 0 to 100 kW, up to the battery's rated charging power. | Firmware dependent | ESS | Disabled |
+| ESS maximum discharging power limit | `number.set_value` | Set how fast the battery is allowed to supply power. Home Assistant offers 0 to 100 kW, up to the battery's rated discharging power. | Firmware dependent | ESS | Disabled |
+| PV maximum power limit | `number.set_value` | Set the maximum power the system can take from the solar panels. Range in Home Assistant is 0 to 100 kW. | Firmware dependent | Hybrid | Disabled |
 | Grid export power limit | `number.set_value` | Set the most power your installation can send to the public grid. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid / PV · grid sensor | Disabled |
 | Grid import power limit | `number.set_value` | Set the most power your installation can draw from the public grid. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid / PV · grid sensor | Disabled |
 | PCS export power limit | `number.set_value` | Set the most power the inverter itself can send out through its AC connection. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid / PV | Disabled |
@@ -386,7 +386,7 @@ In automation conditions, **Grid connection status** uses `on_grid`,
 usable reading.
 
 <details>
-<summary>Power flows and electrical measurements · 28</summary>
+<summary>Power flows and electrical measurements · 34</summary>
 
 | Home Assistant entity | What it shows | Unit or state | Model / equipment | Default |
 | --- | --- | --- | --- | --- |
@@ -418,6 +418,17 @@ usable reading.
 | Grid phase A reactive power | How much power is moving back and forth on phase A at the grid connection. | kvar | Hybrid / PV · grid sensor | Disabled |
 | Grid phase B reactive power | How much power is moving back and forth on phase B at the grid connection. | kvar | Hybrid / PV · grid sensor | Disabled |
 | Grid phase C reactive power | How much power is moving back and forth on phase C at the grid connection. | kvar | Hybrid / PV · grid sensor | Disabled |
+| Grid phase A current | Current reported by the grid meter on phase A. | A | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase B current | Current reported by the grid meter on phase B. | A | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase C current | Current reported by the grid meter on phase C. | A | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase A voltage | Voltage reported by the grid meter on phase A. | V | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase B voltage | Voltage reported by the grid meter on phase B. | V | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase C voltage | Voltage reported by the grid meter on phase C. | V | Supported V2.10 register · grid sensor | Disabled |
+
+The V2.10 table marks the six current and voltage readings for Hybrid and PV
+inverters. Its footnote lists SigenStor and Sigen Hybrid. The integration
+checks each register on the connected device. Current retains the sign sent
+by the meter. Sign behavior during export still needs hardware validation.
 
 </details>
 
@@ -758,7 +769,7 @@ how the charger responds to a command.
 
 ## Sources
 
-Operating conditions and model families follow [Sigenergy Modbus Protocol V2.9](../Modbus_reference_documentation/Sigenergy%20Modbus%20Protocol%20EN_V2.9.pdf).
+Operating conditions and model families follow the Sigenergy reference documents. [Modbus Protocol V2.9](../Modbus_reference_documentation/Sigenergy%20Modbus%20Protocol%20EN_V2.9.pdf) · [Modbus Protocol V2.10](../Modbus_reference_documentation/Modbus_Protocol_EN_SIGEN_V2.10_20261103_.pdf)
 See Home Assistant’s action guides for
 [switches](https://www.home-assistant.io/integrations/switch/#using-the-actions),
 [dropdowns](https://www.home-assistant.io/integrations/select/#list-of-actions),

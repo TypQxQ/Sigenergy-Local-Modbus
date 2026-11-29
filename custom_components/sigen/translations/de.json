@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Maximal verfügbare Entladeleistung"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Strom Netzphase A"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Strom Netzphase B"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Strom Netzphase C"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Spannung Netzphase A"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Spannung Netzphase B"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Spannung Netzphase C"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Wirkleistung Netzphase A"
       },

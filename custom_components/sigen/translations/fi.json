@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Suurin käytettävissä oleva purkuteho"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Verkon vaiheen A virta"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Verkon vaiheen B virta"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Verkon vaiheen C virta"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Verkon vaiheen A jännite"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Verkon vaiheen B jännite"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Verkon vaiheen C jännite"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Verkon vaiheen A pätöteho"
       },

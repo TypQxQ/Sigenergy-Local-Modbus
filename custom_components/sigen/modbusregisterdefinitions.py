@@ -1391,6 +1391,60 @@ PLANT_RUNNING_INFO_REGISTERS = {
         unit=UnitOfTemperature.CELSIUS,
         description="ESS Average cell temperature",
     ),
+    "plant_grid_sensor_phase_a_current": ModbusRegisterDefinition(
+        address=30292,
+        count=2,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.S32,
+        gain=100,
+        unit=UnitOfElectricCurrent.AMPERE,
+        description="Grid sensor Phase A current",
+    ),
+    "plant_grid_sensor_phase_b_current": ModbusRegisterDefinition(
+        address=30294,
+        count=2,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.S32,
+        gain=100,
+        unit=UnitOfElectricCurrent.AMPERE,
+        description="Grid sensor Phase B current",
+    ),
+    "plant_grid_sensor_phase_c_current": ModbusRegisterDefinition(
+        address=30296,
+        count=2,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.S32,
+        gain=100,
+        unit=UnitOfElectricCurrent.AMPERE,
+        description="Grid sensor Phase C current",
+    ),
+    "plant_grid_sensor_phase_a_voltage": ModbusRegisterDefinition(
+        address=30298,
+        count=2,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.U32,
+        gain=100,
+        unit=UnitOfElectricPotential.VOLT,
+        description="Grid sensor Phase A voltage",
+    ),
+    "plant_grid_sensor_phase_b_voltage": ModbusRegisterDefinition(
+        address=30300,
+        count=2,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.U32,
+        gain=100,
+        unit=UnitOfElectricPotential.VOLT,
+        description="Grid sensor Phase B voltage",
+    ),
+    "plant_grid_sensor_phase_c_voltage": ModbusRegisterDefinition(
+        address=30302,
+        count=2,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.U32,
+        gain=100,
+        unit=UnitOfElectricPotential.VOLT,
+        description="Grid sensor Phase C voltage",
+    ),
 }
 
 PLANT_PARAMETER_REGISTERS = {
@@ -1872,6 +1926,25 @@ PLANT_PARAMETER_REGISTERS = {
         data_type=DataType.U16,
         gain=1,
         description="Grid Power Loss Lockout Alarm Clear (1 = clear)",
+    ),
+    # V2.10 diagnostic readbacks. These holding registers are deliberately
+    # read-only in the integration until their control behavior is verified.
+    "plant_reactive_power_regulation_gradient": ModbusRegisterDefinition(
+        address=40160,
+        count=2,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.U32,
+        gain=1000,
+        unit="%/s",
+        description="Reactive power regulation gradient readback",
+    ),
+    "plant_remote_ems_power_limit_global_enable": ModbusRegisterDefinition(
+        address=40162,
+        count=1,
+        register_type=RegisterType.READ_ONLY,
+        data_type=DataType.U16,
+        gain=1,
+        description="Readback of the V2.10 power limit global enable address",
     ),
 }
 
