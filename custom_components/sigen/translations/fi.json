@@ -1670,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Verkkokoodi] pätötehon säätögradientti"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Loistehon säätögradientti"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Verkkokoodi] LVRT-loistehon kompensointikerroin"
       },
@@ -1782,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "EMS-etäohjaus (Home Assistantin ohjaama)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Käytä ESS- ja PV-rajoja kaikissa EMS-tiloissa"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Vaihekohtainen riippumaton tehonsäätö"
       },
@@ -1839,6 +1845,9 @@
     "command_ems_busy": {"message": "Liian monta EMS-komentoa on aktiivisena. Kirjoitusta ei lähetetty."},
     "invalid_ac_charger_current": {
       "message": "Latausvirraksi ei voi asettaa {value} A. Käytä arvoa 6–{maximum} A."
+    },
+    "invalid_reactive_power_gradient": {
+      "message": "Loistehon säätögradientiksi ei voi asettaa arvoa {value} %/s. Käytä arvoa väliltä 0–5 %/s."
     },
     "invalid_pcc_power_factor": {
       "message": "PCC-tehokerrointa ei voi asettaa arvoon {value}. Käytä arvoa -0.999–-0.8 tai 0.8–1."

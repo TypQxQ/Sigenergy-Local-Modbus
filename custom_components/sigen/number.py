@@ -486,6 +486,22 @@ PLANT_NUMBERS = [
         mode=NumberMode.BOX,
     ),
     SigenergyNumberEntityDescription(
+        key="plant_reactive_power_regulation_gradient",
+        name="Reactive Power Regulation Gradient",
+        icon="mdi:slope-uphill",
+        native_unit_of_measurement="%/s",
+        native_min_value=0,
+        native_max_value=5,
+        native_step=0.001,
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda data, _: data["plant"].get("plant_reactive_power_regulation_gradient"),
+        set_value_fn=lambda coordinator, _, value: coordinator.async_write_parameter(
+            "plant", None, "plant_reactive_power_regulation_gradient", value
+        ),
+        entity_registry_enabled_default=False,
+        mode=NumberMode.BOX,
+    ),
+    SigenergyNumberEntityDescription(
         key="plant_lvrt_reactive_power_comp_factor",
         name="[Grid Code] LVRT Reactive Power Compensation Factor",
         icon="mdi:chart-line",
@@ -1016,6 +1032,16 @@ class SigenergyNumber(SigenergyEntity, NumberEntity): # pylint: disable=abstract
                     translation_key="invalid_ac_charger_current",
                     translation_placeholders={"value": str(value), "maximum": str(maximum)},
                 )
+
+        if self.entity_description.key == "plant_reactive_power_regulation_gradient" and (
+            isinstance(value, bool)
+            or not self.entity_description.native_min_value <= value <= self.entity_description.native_max_value
+        ):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_reactive_power_gradient",
+                translation_placeholders={"value": str(value)},
+            )
 
         # PCC registers 40157/40158 have a disjoint protocol range. HA's
         # ordinary min/max validation cannot reject its forbidden middle.

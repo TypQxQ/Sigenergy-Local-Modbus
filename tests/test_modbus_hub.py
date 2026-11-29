@@ -267,6 +267,17 @@ class TestSigenergyModbusHub(unittest.IsolatedAsyncioTestCase):
 
         self.assertNotEqual(999, plant_unit.holding.get(addr))
 
+    async def test_read_only_hub_does_not_send_v210_writes(self) -> None:
+        hub, plant_unit = self._build_hub(read_only=True)
+        before = dict(plant_unit.holding)
+        for key in ("plant_reactive_power_regulation_gradient",
+                    "plant_remote_ems_power_limit_global_enable"):
+            with self.subTest(key=key):
+                with self.assertRaises(self.modbus_mod.SigenergyModbusError) as error:
+                    await hub.async_write_parameter("plant", None, key, 1)
+                self.assertEqual("command_read_only", error.exception.translation_key)
+        self.assertEqual(before, plant_unit.holding)
+
 
 if __name__ == "__main__":
     unittest.main()

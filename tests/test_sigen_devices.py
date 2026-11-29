@@ -131,7 +131,7 @@ class TestSigenergyPlant(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any(event.address == 30292 for event in unit.read_events))
         self.assertFalse(any(30287 <= event.address < 30292 for event in unit.read_events))
 
-    async def test_v210_holding_diagnostics_are_independent_and_read_only(self) -> None:
+    async def test_v210_holding_registers_are_discovered_independently(self) -> None:
         gradient = "plant_reactive_power_regulation_gradient"
         enable = "plant_remote_ems_power_limit_global_enable"
         for gradient_supported, enable_supported in (
@@ -152,10 +152,29 @@ class TestSigenergyPlant(unittest.IsolatedAsyncioTestCase):
                 self.assertIs(plant.is_supported(enable), enable_supported)
                 self.assertEqual(2.5 if gradient_supported else None, data[gradient])
                 self.assertEqual(0 if enable_supported else None, data[enable])
-                for key in (gradient, enable):
+                self.assertEqual(before, unit.holding)
+                for key, supported in ((gradient, gradient_supported), (enable, enable_supported)):
+                    if supported:
+                        continue
                     with self.assertRaises(AttributeError):
                         await plant.async_write(key, 1)
                 self.assertEqual(before, unit.holding)
+
+    async def test_v210_control_writes_use_the_documented_words(self) -> None:
+        unit, plant = self._new_plant()
+        await plant.async_update()
+        gradient = "plant_reactive_power_regulation_gradient"
+        enable = "plant_remote_ems_power_limit_global_enable"
+
+        with patch.object(unit, "write_registers", wraps=unit.write_registers) as write:
+            await plant.async_write(gradient, 1.234)
+        write.assert_awaited_once_with(40160, [0, 1234])
+        self.assertAlmostEqual(1.234, (await plant.async_update())[gradient])
+        for value in (1, 0):
+            with patch.object(unit, "write_register", wraps=unit.write_register) as write:
+                await plant.async_write(enable, value)
+            write.assert_awaited_once_with(40162, value)
+            self.assertEqual(value, (await plant.async_update())[enable])
 
     async def test_narrows_around_an_unsupported_register_and_decodes_gain(self) -> None:
         unit, plant = self._new_plant()

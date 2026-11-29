@@ -1670,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Grid code] active power regulation gradient"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Reactive power regulation gradient"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Grid code] LVRT reactive power compensation factor"
       },
@@ -1782,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "Remote EMS (controlled by Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Apply ESS and PV limits in all EMS modes"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Independent phase power control"
       },
@@ -1857,6 +1863,9 @@
     },
     "invalid_ac_charger_current": {
       "message": "Cannot set charger current to {value} A. Use a value between 6 and {maximum} A."
+    },
+    "invalid_reactive_power_gradient": {
+      "message": "Cannot set reactive power regulation gradient to {value} %/s. Use a value between 0 and 5 %/s."
     },
     "invalid_pcc_power_factor": {
       "message": "Cannot set PCC power factor to {value}. Use -0.999 to -0.8, or 0.8 to 1."

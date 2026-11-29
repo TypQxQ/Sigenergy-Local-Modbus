@@ -177,6 +177,7 @@ power flows. If Home Assistant shows
 
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
+| Apply ESS and PV limits in all EMS modes | `switch.turn_on` / `switch.turn_off` | Apply the three stored ESS and PV maximum power limits in every EMS mode. | V2.10 specifies that when this switch is off, the three limits can still apply in Remote EMS mode. Confirm this behavior on your firmware. | Supported V2.10 register | Disabled |
 | ESS maximum charging power limit | `number.set_value` | Set how fast the battery is allowed to charge. Home Assistant offers 0 to 100 kW, up to the battery's rated charging power. | Firmware dependent | ESS | Disabled |
 | ESS maximum discharging power limit | `number.set_value` | Set how fast the battery is allowed to supply power. Home Assistant offers 0 to 100 kW, up to the battery's rated discharging power. | Firmware dependent | ESS | Disabled |
 | PV maximum power limit | `number.set_value` | Set the maximum power the system can take from the solar panels. Range in Home Assistant is 0 to 100 kW. | Firmware dependent | Hybrid | Disabled |
@@ -242,6 +243,7 @@ up for. The frequency settings below use it as their starting point.
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
 | [Grid code] active power regulation gradient | `number.set_value` | Set how quickly useful power can change. Home Assistant offers 0 to 5% of rated power per second. | No specific EMS mode listed | Hybrid / PV | Disabled |
+| Reactive power regulation gradient | `number.set_value` | Set how quickly reactive power can change. The beta offers a provisional 0–5 %/s range in 0.001 %/s steps. | Firmware dependent | Supported V2.10 register | Disabled |
 | [Grid code] LVRT enable | `select.select_option` | Allow the inverter to stay connected briefly when grid voltage goes too low. Choose `Disabled` or `Enabled`. | During low-voltage grid events after enabling. | SigenStor / Sigen Hybrid | Disabled |
 | [Grid code] LVRT reactive power compensation factor | `number.set_value` | Set how strongly the inverter helps support voltage when it goes too low. Range is 0 to 10. | LVRT on and grid voltage too low. | SigenStor / Sigen Hybrid | Disabled |
 | [Grid code] LVRT negative-sequence reactive power compensation factor | `number.set_value` | Set how strongly the inverter responds to uneven phase voltages during a low-voltage event. Range is 0 to 10. | LVRT on and grid voltage too low. | SigenStor / Sigen Hybrid | Disabled |
@@ -428,7 +430,9 @@ usable reading.
 The V2.10 table marks the six current and voltage readings for Hybrid and PV
 inverters. Its footnote lists SigenStor and Sigen Hybrid. The integration
 checks each register on the connected device. Current retains the sign sent
-by the meter. Sign behavior during export still needs hardware validation.
+by the meter. The tested SigenStor EC 15.0 TP with firmware
+`V100R001C21SPC117` reported positive current during export on all three
+phases. Grid active power indicates import or export.
 
 </details>
 

@@ -1670,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Netkode] reguleringsgradient for aktiv effekt"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Reguleringsgradient for reaktiv effekt"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Netkode] LVRT-kompensationsfaktor for reaktiv effekt"
       },
@@ -1782,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "Fjernstyret EMS (styret af Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Anvend ESS- og PV-grænser i alle EMS-tilstande"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Uafhængig effektstyring pr. fase"
       },
@@ -1857,6 +1863,9 @@
     },
     "invalid_ac_charger_current": {
       "message": "Kan ikke indstille ladestrømmen til {value} A. Brug en værdi mellem 6 og {maximum} A."
+    },
+    "invalid_reactive_power_gradient": {
+      "message": "Den reaktive effektgradient kan ikke sættes til {value} %/s. Brug en værdi mellem 0 og 5 %/s."
     },
     "invalid_pcc_power_factor": {
       "message": "Kan ikke indstille PCC-effektfaktoren til {value}. Brug -0.999 til -0.8 eller 0.8 til 1."

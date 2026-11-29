@@ -1670,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Netzcode] Wirkleistungsregelgradient"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Regelgradient für Blindleistung"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Netzcode] LVRT-Blindleistungskompensationsfaktor"
       },
@@ -1782,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "EMS-Fernsteuerung (durch Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "ESS- und PV-Grenzwerte in allen EMS-Modi anwenden"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Unabhängige Phasenleistungsregelung"
       },
@@ -1839,6 +1845,9 @@
     "command_ems_busy": {"message": "Zu viele EMS-Befehle sind aktiv. Der Schreibbefehl wurde nicht gesendet."},
     "invalid_ac_charger_current": {
       "message": "Der Ladestrom kann nicht auf {value} A eingestellt werden. Verwende einen Wert zwischen 6 und {maximum} A."
+    },
+    "invalid_reactive_power_gradient": {
+      "message": "Der Blindleistungsgradient kann nicht auf {value} %/s gesetzt werden. Verwende einen Wert zwischen 0 und 5 %/s."
     },
     "invalid_pcc_power_factor": {
       "message": "Der PCC-Leistungsfaktor kann nicht auf {value} gesetzt werden. Verwenden Sie -0.999 bis -0.8 oder 0.8 bis 1."

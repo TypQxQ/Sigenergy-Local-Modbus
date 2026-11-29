@@ -475,7 +475,9 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
         ctx = Command(caller, asyncio.get_running_loop().time() + 10,
                       refresh=self._request_command_refresh)
         ems = device_type == "plant" and register_name in {
-            "plant_remote_ems_enable", "plant_remote_ems_control_mode"}
+            "plant_remote_ems_enable", "plant_remote_ems_control_mode",
+            "plant_remote_ems_power_limit_global_enable",
+        }
         if ems and self._ems_commands >= 4:
             raise SigenergyModbusError("Sigenergy EMS command capacity exceeded; not sent",
                                       translation_domain="sigen", translation_key="command_ems_busy")

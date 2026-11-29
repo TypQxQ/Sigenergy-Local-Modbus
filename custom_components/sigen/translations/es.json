@@ -1670,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Código de red] gradiente de regulación de potencia activa"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Gradiente de regulación de potencia reactiva"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Código de red] factor de compensación de potencia reactiva LVRT"
       },
@@ -1782,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "Control EMS remoto (mediante Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Aplicar los límites de ESS y FV en todos los modos EMS"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Control independiente de potencia por fase"
       },
@@ -1839,6 +1845,9 @@
     "command_ems_busy": {"message": "Hay demasiadas órdenes EMS activas. No se envió la escritura."},
     "invalid_ac_charger_current": {
       "message": "No se puede ajustar la corriente de carga a {value} A. Usa un valor entre 6 y {maximum} A."
+    },
+    "invalid_reactive_power_gradient": {
+      "message": "No se puede ajustar el gradiente de potencia reactiva a {value} %/s. Usa un valor entre 0 y 5 %/s."
     },
     "invalid_pcc_power_factor": {
       "message": "No se puede establecer el factor de potencia PCC en {value}. Utilice un valor de -0.999 a -0.8 o de 0.8 a 1."

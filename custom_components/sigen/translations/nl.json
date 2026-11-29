@@ -1670,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Netcode] regelgradiënt voor actief vermogen"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Regelgradiënt voor reactief vermogen"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Netcode] LVRT-compensatiefactor voor reactief vermogen"
       },
@@ -1782,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "EMS-besturing op afstand (via Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "ESS- en PV-limieten toepassen in alle EMS-modi"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Onafhankelijke vermogensregeling per fase"
       },
@@ -1839,6 +1845,9 @@
     "command_ems_busy": {"message": "Er zijn te veel EMS-opdrachten actief. De schrijfactie is niet verzonden."},
     "invalid_ac_charger_current": {
       "message": "De laadstroom kan niet worden ingesteld op {value} A. Gebruik een waarde tussen 6 en {maximum} A."
+    },
+    "invalid_reactive_power_gradient": {
+      "message": "De regelgradiënt voor reactief vermogen kan niet worden ingesteld op {value} %/s. Gebruik een waarde tussen 0 en 5 %/s."
     },
     "invalid_pcc_power_factor": {
       "message": "De PCC-arbeidsfactor kan niet worden ingesteld op {value}. Gebruik -0.999 tot -0.8 of 0.8 tot 1."

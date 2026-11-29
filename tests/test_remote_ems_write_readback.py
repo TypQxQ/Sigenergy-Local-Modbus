@@ -171,6 +171,23 @@ def _make_coordinator():
 
 
 class TestRemoteEmsWriteReadback(unittest.IsolatedAsyncioTestCase):
+    async def test_global_limit_enable_requires_matching_fresh_readback(self):
+        key = "plant_remote_ems_power_limit_global_enable"
+        coordinator, hub, namespace = _make_coordinator()
+        hub.registers[key] = 0
+        coordinator.data["plant"][key] = 0
+
+        await coordinator.async_write_parameter("plant", None, key, 1)
+        self.assertEqual(1, hub.reads)
+        self.assertEqual(1, coordinator.data["plant"][key])
+
+        hub.ignore_writes = True
+        with self.assertRaises(namespace["SigenergyModbusError"]) as error:
+            await coordinator.async_write_parameter("plant", None, key, 0)
+        self.assertEqual("command_unconfirmed", error.exception.translation_key)
+        self.assertEqual(2, hub.reads)
+        self.assertEqual([("plant", None, key, 1), ("plant", None, key, 0)], hub.writes)
+
     async def test_enable_finishes_with_new_readback_and_available_select(self):
         coordinator, hub, _namespace = _make_coordinator()
         await coordinator.async_write_parameter("plant", None, ENABLE, 1)

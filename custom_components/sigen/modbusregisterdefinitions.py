@@ -1927,24 +1927,24 @@ PLANT_PARAMETER_REGISTERS = {
         gain=1,
         description="Grid Power Loss Lockout Alarm Clear (1 = clear)",
     ),
-    # V2.10 diagnostic readbacks. These holding registers are deliberately
-    # read-only in the integration until their control behavior is verified.
+    # Modbus V2.10 additions
     "plant_reactive_power_regulation_gradient": ModbusRegisterDefinition(
         address=40160,
         count=2,
-        register_type=RegisterType.READ_ONLY,
+        register_type=RegisterType.HOLDING,
         data_type=DataType.U32,
         gain=1000,
         unit="%/s",
-        description="Reactive power regulation gradient readback",
+        description="Reactive power regulation gradient",
     ),
     "plant_remote_ems_power_limit_global_enable": ModbusRegisterDefinition(
         address=40162,
         count=1,
-        register_type=RegisterType.READ_ONLY,
+        register_type=RegisterType.HOLDING,
         data_type=DataType.U16,
         gain=1,
-        description="Readback of the V2.10 power limit global enable address",
+        description="Remote EMS power limit global enable (0: disabled, 1: enabled)",
+        applicable_to=["hybrid_inverter"],
     ),
 }
 

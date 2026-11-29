@@ -61,6 +61,21 @@ PLANT_SWITCHES: list[SigenergySwitchEntityDescription] = [
         entity_registry_enabled_default=False,
     ),
     SigenergySwitchEntityDescription(
+        key="plant_remote_ems_power_limit_global_enable",
+        name="Apply ESS and PV Limits in All EMS Modes",
+        entity_category=EntityCategory.CONFIG,
+        is_on_fn=lambda data, _: {0: False, 1: True}.get(
+            data["plant"].get("plant_remote_ems_power_limit_global_enable")
+        ),
+        turn_on_fn=lambda coordinator, _: coordinator.async_write_parameter(
+            "plant", None, "plant_remote_ems_power_limit_global_enable", 1
+        ),
+        turn_off_fn=lambda coordinator, _: coordinator.async_write_parameter(
+            "plant", None, "plant_remote_ems_power_limit_global_enable", 0
+        ),
+        entity_registry_enabled_default=False,
+    ),
+    SigenergySwitchEntityDescription(
         key="plant_independent_phase_power_control_enable",
         name="Independent Phase Power Control",
         icon="mdi:tune",
