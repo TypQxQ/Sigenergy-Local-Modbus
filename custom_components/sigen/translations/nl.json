@@ -1854,6 +1854,9 @@
     },
     "coordinator_unavailable": {
       "message": "Kan {entity_id} niet bedienen: apparaatgegevens zijn niet beschikbaar."
+    },
+    "power_limit_not_clearable": {
+      "message": "Kan {entity_id} niet wissen. Alleen de limieten voor ESS-laadvermogen, ESS-ontlaadvermogen, PV-vermogen en PCS-vermogen kunnen worden gewist."
     }
   },
   "services": {
@@ -1886,6 +1889,10 @@
           "description": "De waarde van de vermogenslimiet die moet worden ingesteld."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Vermogenslimiet wissen",
+      "description": "Verwijdert de opgeslagen limiet voor ESS-laadvermogen, ESS-ontlaadvermogen, PV-vermogen of PCS-vermogen, zodat er geen limiet is ingesteld."
     }
   }
 }

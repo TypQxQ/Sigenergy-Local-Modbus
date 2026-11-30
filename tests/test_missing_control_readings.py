@@ -44,8 +44,10 @@ def load_controls():
                                         ('switch.py', 'SigenergySwitch', 'SwitchEntity'),
                                         ('select.py', 'SigenergySelect', 'SelectEntity')]:
         tree = ast.parse((ROOT / filename).read_text(encoding='utf-8'))
-        helpers = [n for n in tree.body if isinstance(n, ast.FunctionDef)
-                   and n.name == '_power_limit_value']
+        helpers = [n for n in tree.body if (isinstance(n, ast.FunctionDef)
+                   and n.name == '_power_limit_value') or (isinstance(n, ast.Assign) and any(
+                       isinstance(t, ast.Name) and t.id in {'POWER_LIMIT_UNSET', 'CLEARABLE_POWER_LIMITS'}
+                       for t in n.targets))]
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == classname)
         cls.body = [n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name != '__init__']
         scope[parent] = type(parent, (), {})
@@ -97,6 +99,46 @@ class TestMissingControlReadings(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(0, e.native_value)
         await e.async_set_native_value(5)
         e.entity_description.set_value_fn.assert_awaited_once()
+
+    async def test_clear_power_limit_writes_unset_marker_and_shows_no_value(self):
+        unset = 0xFFFFFFFF / 1000
+        clearable = {'plant_ess_max_charging_limit', 'plant_ess_max_discharging_limit',
+                     'plant_pv_max_power_limit', 'plant_pcs_maximum_export_limitation',
+                     'plant_pcs_maximum_import_limitation'}
+        self.assertEqual(clearable, self.scope['CLEARABLE_POWER_LIMITS'])
+        self.assertEqual(unset, self.scope['POWER_LIMIT_UNSET'])
+        for key in sorted(clearable):
+            with self.subTest(key=key):
+                e = self.entity('number', key, {key: 20.0})
+                e.coordinator.async_write_parameter = AsyncMock()
+                self.assertEqual(20.0, e.native_value)
+
+                await e.async_clear_power_limit()
+
+                e.coordinator.async_write_parameter.assert_awaited_once_with('plant', None, key, unset)
+                e.coordinator.data['plant'][key] = unset
+                self.assertTrue(e.available)
+                self.assertIsNone(e.native_value)
+
+    async def test_clear_power_limit_rejects_other_numbers_and_missing_readings(self):
+        for key in ('plant_grid_point_maximum_export_limitation',
+                    'plant_grid_maximum_import_limitation',
+                    'plant_reactive_power_regulation_gradient'):
+            with self.subTest(key=key):
+                e = self.entity('number', key, {key: 1.0})
+                e.coordinator.async_write_parameter = AsyncMock()
+                with self.assertRaises(ControlError) as raised:
+                    await e.async_clear_power_limit()
+                self.assertEqual('power_limit_not_clearable', raised.exception.metadata['translation_key'])
+                e.coordinator.async_write_parameter.assert_not_awaited()
+
+        key = 'plant_pv_max_power_limit'
+        e = self.entity('number', key, {key: None})
+        e.coordinator.async_write_parameter = AsyncMock()
+        with self.assertRaises(ControlError) as raised:
+            await e.async_clear_power_limit()
+        self.assertEqual('coordinator_unavailable', raised.exception.metadata['translation_key'])
+        e.coordinator.async_write_parameter.assert_not_awaited()
 
     async def test_failed_ems_switch_does_not_report_off_or_accept_writes(self):
         e = self.entity('switch', 'plant_remote_ems_enable', {'plant_remote_ems_enable': None})

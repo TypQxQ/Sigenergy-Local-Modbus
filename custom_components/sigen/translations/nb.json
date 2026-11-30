@@ -1868,6 +1868,9 @@
     },
     "coordinator_unavailable": {
       "message": "Kan ikke styre {entity_id}: enhetsdata er utilgjengelige."
+    },
+    "power_limit_not_clearable": {
+      "message": "Kan ikke fjerne {entity_id}. Bare grensene for ESS-ladeeffekt, ESS-utladingseffekt, PV-effekt og PCS-effekt kan fjernes."
     }
   },
   "services": {
@@ -1900,6 +1903,10 @@
           "description": "Effektgrenseverdien som skal angis."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Fjern effektgrense",
+      "description": "Fjerner den lagrede grensen for ESS-ladeeffekt, ESS-utladingseffekt, PV-effekt eller PCS-effekt, slik at ingen grense er satt."
     }
   }
 }

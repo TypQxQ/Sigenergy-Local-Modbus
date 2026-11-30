@@ -72,7 +72,9 @@ class TestUICatalogues(unittest.TestCase):
                      ("entity", "sensor", "plant_general_alarm1", "state_attributes", "alarm_codes", "state", "bit_1"),
                      ("selector", "device_type", "options", "new_plant"),
                      ("exceptions", "invalid_pcc_power_factor", "message"),
-                     ("services", "set_power_limit", "description"))
+                     ("services", "set_power_limit", "description"),
+                     ("services", "clear_power_limit", "description"),
+                     ("exceptions", "power_limit_not_clearable", "message"))
             for path in paths:
                 with self.subTest(language=language, path=path):
                     self.assertNotEqual(english[path], translated[path])
@@ -155,13 +157,14 @@ class TestUICatalogues(unittest.TestCase):
             "state_attributes"]["alarm_codes"]["state"]["bit_0"])
 
     def test_action_names_and_fields_match_existing_service_contracts(self):
-        # Services remain identified by their original keys; labels don't
-        # introduce any new actions or command values.
-        self.assertEqual({"set_operation_mode", "set_remote_ems_control_mode", "set_power_limit"},
+        # Services remain identified by their original keys. The only added
+        # action is clear_power_limit, which takes no fields.
+        self.assertEqual({"set_operation_mode", "set_remote_ems_control_mode", "set_power_limit",
+                          "clear_power_limit"},
                          set(self.en["services"]))
+        expected_fields = {"set_power_limit": {"value"}, "clear_power_limit": set()}
         for key, item in self.en["services"].items():
-            expected = {"value"} if key == "set_power_limit" else {"mode"}
-            self.assertEqual(expected, set(item["fields"]))
+            self.assertEqual(expected_fields.get(key, {"mode"}), set(item.get("fields", {})))
 
 
 class TestAlarmDetailBehavior(unittest.TestCase):

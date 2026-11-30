@@ -1854,6 +1854,9 @@
     },
     "coordinator_unavailable": {
       "message": "Impossible de commander {entity_id} : les données de l’appareil sont indisponibles."
+    },
+    "power_limit_not_clearable": {
+      "message": "Impossible d’effacer {entity_id}. Seules les limites de puissance de charge ESS, de décharge ESS, PV et PCS peuvent être effacées."
     }
   },
   "services": {
@@ -1886,6 +1889,10 @@
           "description": "La valeur de la limite de puissance à définir."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Effacer la limite de puissance",
+      "description": "Supprime la limite enregistrée de puissance de charge ESS, de décharge ESS, PV ou PCS afin qu’aucune limite ne soit définie."
     }
   }
 }

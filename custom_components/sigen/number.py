@@ -41,6 +41,22 @@ from .sigen_entity import SigenergyEntity # Import the new base class
 _LOGGER = logging.getLogger(__name__)
 
 
+# All-ones U32 marker (scaled by gain 1000) for a power limit with no setpoint.
+POWER_LIMIT_UNSET = 0xFFFFFFFF / 1000
+
+# Power limits that `sigen.clear_power_limit` can return to POWER_LIMIT_UNSET.
+# V2.10 documents the marker for the PCS limits, and the ESS and PV limits
+# read it back on devices with no stored setpoint. The grid point limits are
+# excluded: no unset value is documented or has been observed for them.
+CLEARABLE_POWER_LIMITS = frozenset({
+    "plant_ess_max_charging_limit",
+    "plant_ess_max_discharging_limit",
+    "plant_pv_max_power_limit",
+    "plant_pcs_maximum_export_limitation",
+    "plant_pcs_maximum_import_limitation",
+})
+
+
 def _power_limit_value(value: float | None) -> float | None:
     """Hide the all-ones U32 power-limit marker, keeping raw readback intact.
 
@@ -48,7 +64,7 @@ def _power_limit_value(value: float | None) -> float | None:
     separate availability checks; this marker does not prove unsupported or
     unlimited operation.
     """
-    return None if value == 0xFFFFFFFF / 1000 else value
+    return None if value == POWER_LIMIT_UNSET else value
 
 
 @dataclass(frozen=True)
@@ -1059,3 +1075,21 @@ class SigenergyNumber(SigenergyEntity, NumberEntity): # pylint: disable=abstract
         identifier = self._device_name
         # Exceptions are handled and logged in coordinator.async_write_parameter
         await self.entity_description.set_value_fn(self.coordinator, identifier, value)
+
+    async def async_clear_power_limit(self) -> None:
+        """Return a stored ESS, PV or PCS power limit to its unset marker."""
+        key = self.entity_description.key
+        if key not in CLEARABLE_POWER_LIMITS:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="power_limit_not_clearable",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
+        if self.coordinator.data is None or not self.available:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="coordinator_unavailable",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
+        # The same write lifecycle and read-only protection as a set value.
+        await self.coordinator.async_write_parameter("plant", None, key, POWER_LIMIT_UNSET)

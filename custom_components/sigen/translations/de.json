@@ -1854,6 +1854,9 @@
     },
     "coordinator_unavailable": {
       "message": "{entity_id} kann nicht gesteuert werden: Gerätedaten sind nicht verfügbar."
+    },
+    "power_limit_not_clearable": {
+      "message": "{entity_id} kann nicht gelöscht werden. Nur die Grenzen für ESS-Ladeleistung, ESS-Entladeleistung, PV-Leistung und PCS-Leistung können gelöscht werden."
     }
   },
   "services": {
@@ -1886,6 +1889,10 @@
           "description": "Der einzustellende Leistungsgrenzwert."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Leistungsgrenze löschen",
+      "description": "Entfernt die gespeicherte Grenze für ESS-Ladeleistung, ESS-Entladeleistung, PV-Leistung oder PCS-Leistung, sodass keine Grenze gesetzt ist."
     }
   }
 }

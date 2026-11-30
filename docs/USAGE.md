@@ -252,10 +252,12 @@ status or a recognized alarm. These attributes use stable keys in every language
   mode. Stored setpoints remain readable when inactive. Confirm actual power
   flow on your firmware before relying on those limits. Review all three
   retained setpoints before turning on **Apply ESS and PV limits in all EMS
-  modes**, since the firmware can apply them immediately. The global enable
-  switch and the **Reactive power regulation gradient** number are disabled
-  by default and require support for their individual registers. The beta
-  uses a provisional 0–5 %/s gradient range in 0.001 %/s steps.
+  modes**, since the firmware can apply them immediately. Use
+  `sigen.clear_power_limit` to remove a stored limit you no longer want.
+  The global enable switch and the **Reactive power regulation gradient**
+  number are disabled by default and require support for their individual
+  registers. The beta uses a provisional 0–5 %/s gradient range in
+  0.001 %/s steps.
 - Modbus exception code **2** means an illegal data address. The integration
   skips confirmed unsupported registers; a timeout does not prove a register is
   unsupported. Include diagnostics to distinguish discovery from communication

@@ -1872,6 +1872,9 @@
     },
     "coordinator_unavailable": {
       "message": "Cannot control {entity_id}: device data is unavailable."
+    },
+    "power_limit_not_clearable": {
+      "message": "Cannot clear {entity_id}. Only the ESS charging, ESS discharging, PV and PCS power limits can be cleared."
     }
   },
   "services": {
@@ -1904,6 +1907,10 @@
           "description": "The power limit value to set."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Clear power limit",
+      "description": "Remove the stored ESS charging, ESS discharging, PV or PCS power limit so that no limit is set."
     }
   }
 }

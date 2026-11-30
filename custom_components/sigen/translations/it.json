@@ -1854,6 +1854,9 @@
     },
     "coordinator_unavailable": {
       "message": "Impossibile controllare {entity_id}: i dati del dispositivo non sono disponibili."
+    },
+    "power_limit_not_clearable": {
+      "message": "Impossibile cancellare {entity_id}. Si possono cancellare solo i limiti di potenza di carica ESS, di scarica ESS, FV e PCS."
     }
   },
   "services": {
@@ -1886,6 +1889,10 @@
           "description": "Il valore del limite di potenza da impostare."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Cancella il limite di potenza",
+      "description": "Rimuove il limite memorizzato di potenza di carica ESS, di scarica ESS, FV o PCS, in modo che non sia impostato alcun limite."
     }
   }
 }

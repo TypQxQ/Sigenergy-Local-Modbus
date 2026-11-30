@@ -223,6 +223,23 @@ class TestSigenergyPlant(unittest.IsolatedAsyncioTestCase):
         addr = self.defs.PLANT_PARAMETER_REGISTERS["plant_ess_max_charging_limit"].address
         self.assertIsNotNone(unit.holding.get(addr))
 
+    async def test_cleared_power_limits_write_and_read_back_all_ones(self) -> None:
+        # Mirrors number.CLEARABLE_POWER_LIMITS and POWER_LIMIT_UNSET.
+        unset = 0xFFFFFFFF / 1000
+        for key in ("plant_ess_max_charging_limit", "plant_ess_max_discharging_limit",
+                    "plant_pv_max_power_limit", "plant_pcs_maximum_export_limitation",
+                    "plant_pcs_maximum_import_limitation"):
+            with self.subTest(key=key):
+                unit, plant = self._new_plant()
+                address = self.defs.PLANT_PARAMETER_REGISTERS[key].address
+                await plant.async_write(key, 20.0)
+                self.assertEqual([0, 20000], [unit.holding[address], unit.holding[address + 1]])
+
+                await plant.async_write(key, unset)
+
+                self.assertEqual([0xFFFF, 0xFFFF], [unit.holding[address], unit.holding[address + 1]])
+                self.assertEqual(unset, (await plant.async_update())[key])
+
     async def test_write_to_confirmed_unsupported_register_raises(self) -> None:
         unit, plant = self._new_plant()
         soh_addr = self.defs.PLANT_RUNNING_INFO_REGISTERS["plant_ess_soh"].address

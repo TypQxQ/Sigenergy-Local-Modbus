@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry  #pylint: disable=no-name-i
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -19,6 +19,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     PLATFORMS,
+    SERVICE_CLEAR_POWER_LIMIT,
 )
 from .coordinator import STARTUP_TIMEOUT, SigenergyDataUpdateCoordinator
 from .modbus import SigenergyModbusHub
@@ -34,6 +35,16 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Sigenergy ESS integration."""
+    # Registered once for all entries; each number entity decides whether it
+    # holds a clearable power limit.
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        SERVICE_CLEAR_POWER_LIMIT,
+        entity_domain="number",
+        schema=None,
+        func="async_clear_power_limit",
+    )
     try:
         integration = await async_get_integration(hass, DOMAIN)
         await integration.async_get_platform("diagnostics")

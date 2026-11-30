@@ -1854,6 +1854,9 @@
     },
     "coordinator_unavailable": {
       "message": "Nie można sterować {entity_id}: dane urządzenia są niedostępne."
+    },
+    "power_limit_not_clearable": {
+      "message": "Nie można wyczyścić {entity_id}. Wyczyścić można tylko limity mocy ładowania ESS, rozładowania ESS, PV i PCS."
     }
   },
   "services": {
@@ -1886,6 +1889,10 @@
           "description": "Wartość limitu mocy do ustawienia."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Wyczyść limit mocy",
+      "description": "Usuwa zapisany limit mocy ładowania ESS, rozładowania ESS, PV lub PCS, tak aby żaden limit nie był ustawiony."
     }
   }
 }

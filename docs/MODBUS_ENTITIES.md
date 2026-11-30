@@ -125,6 +125,17 @@ data:
   option: "Maximum Self Consumption"
 ```
 
+To remove a stored ESS charging, ESS discharging, PV or PCS power limit, use
+`sigen.clear_power_limit` on its number entity. The number then shows no
+value, which is how the device reports a limit that is not set. The grid
+import and export limits cannot be cleared this way.
+
+```yaml
+action: sigen.clear_power_limit
+target:
+  entity_id: number.example_pv_max_power_limit
+```
+
 **When it applies** tells you which mode or conditions the control needs.
 **No specific EMS mode listed** means the product documentation gives no
 mode requirement. After sending a command, check what actually happened
