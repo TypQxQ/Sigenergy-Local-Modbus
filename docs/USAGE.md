@@ -244,7 +244,9 @@ status or a recognized alarm. These attributes use stable keys in every language
   devices from Modbus protocol V2.9 are excluded because they cannot be tested.
 - Starting with 2.1.0b1, supported V2.10 firmware can provide grid voltage
   and current for each phase. Enable those sensors on the Sigen Plant device.
-  Each register is discovered independently.
+  Each register is discovered independently. The voltage sensors reuse
+  entity IDs from 1.2.2 and 1.2.3, which read different registers, so
+  voltage history from those versions is not comparable.
 - V2.10 specifies that the ESS charging, ESS discharging and PV power limits
   apply when the global enable register is on or the plant is in Remote EMS
   mode. Stored setpoints remain readable when inactive. Confirm actual power

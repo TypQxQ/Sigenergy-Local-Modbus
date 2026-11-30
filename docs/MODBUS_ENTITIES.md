@@ -434,6 +434,12 @@ by the meter. The tested SigenStor EC 15.0 TP with firmware
 `V100R001C21SPC117` reported positive current during export on all three
 phases. Grid active power indicates import or export.
 
+The voltage sensors keep the entity IDs used by versions 1.2.2 and 1.2.3,
+which read registers 30286, 30288 and 30290. V2.10 uses 30286 for average
+ESS cell temperature and reserves 30287–30291. Voltage history recorded
+before 2.1.0b1 therefore came from other registers and is not comparable.
+The current sensors read registers 30292–30296 in both cases.
+
 </details>
 
 <details>
