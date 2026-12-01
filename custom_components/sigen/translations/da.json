@@ -1874,7 +1874,7 @@
       "message": "Kan ikke styre {entity_id}: enhedsdata er utilgængelige."
     },
     "power_limit_not_clearable": {
-      "message": "Kan ikke rydde {entity_id}. Kun grænserne for ESS-ladeeffekt, ESS-afladeeffekt, PV-effekt og PCS-effekt kan ryddes."
+      "message": "Kan ikke rydde {entity_id}. Kun effektgrænserne for ESS, PV, nettet og PCS kan ryddes."
     }
   },
   "services": {
@@ -1910,7 +1910,7 @@
     },
     "clear_power_limit": {
       "name": "Ryd effektgrænse",
-      "description": "Fjern den gemte grænse for ESS-ladeeffekt, ESS-afladeeffekt, PV-effekt eller PCS-effekt, så der ikke er nogen grænse indstillet."
+      "description": "Fjern den gemte grænse for ESS-ladeeffekt, ESS-afladeeffekt, PV-effekt, netimport, neteksport eller PCS-effekt, så der ikke er nogen grænse indstillet."
     }
   }
 }

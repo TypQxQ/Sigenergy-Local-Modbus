@@ -1856,7 +1856,7 @@
       "message": "Kohdetta {entity_id} ei voi ohjata: laitteen tiedot eivät ole saatavilla."
     },
     "power_limit_not_clearable": {
-      "message": "Kohteen {entity_id} rajaa ei voi poistaa. Vain ESS:n lataustehon, ESS:n purkutehon, aurinkosähkötehon ja PCS:n tehon rajat voi poistaa."
+      "message": "Kohteen {entity_id} rajaa ei voi poistaa. Vain ESS:n, aurinkosähkön, sähköverkon ja PCS:n tehorajat voi poistaa."
     }
   },
   "services": {
@@ -1892,7 +1892,7 @@
     },
     "clear_power_limit": {
       "name": "Poista tehoraja",
-      "description": "Poistaa tallennetun ESS:n lataustehon, ESS:n purkutehon, aurinkosähkötehon tai PCS:n tehon rajan, jolloin rajaa ei ole asetettu."
+      "description": "Poistaa tallennetun ESS:n lataustehon, ESS:n purkutehon, aurinkosähkötehon, verkosta oton, verkkoon syötön tai PCS:n tehon rajan, jolloin rajaa ei ole asetettu."
     }
   }
 }

@@ -1856,7 +1856,7 @@
       "message": "No se puede controlar {entity_id}: los datos del dispositivo no están disponibles."
     },
     "power_limit_not_clearable": {
-      "message": "No se puede borrar {entity_id}. Solo se pueden borrar los límites de potencia de carga del ESS, de descarga del ESS, FV y del PCS."
+      "message": "No se puede borrar {entity_id}. Solo se pueden borrar los límites de potencia del ESS, FV, de la red y del PCS."
     }
   },
   "services": {
@@ -1892,7 +1892,7 @@
     },
     "clear_power_limit": {
       "name": "Borrar el límite de potencia",
-      "description": "Elimina el límite almacenado de potencia de carga del ESS, de descarga del ESS, FV o del PCS para que no quede ningún límite establecido."
+      "description": "Elimina el límite almacenado de potencia de carga del ESS, de descarga del ESS, FV, de importación o exportación de red o del PCS para que no quede ningún límite establecido."
     }
   }
 }

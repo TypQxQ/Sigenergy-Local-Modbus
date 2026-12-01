@@ -227,7 +227,8 @@ class TestSigenergyPlant(unittest.IsolatedAsyncioTestCase):
         # Mirrors number.CLEARABLE_POWER_LIMITS and POWER_LIMIT_UNSET.
         unset = 0xFFFFFFFF / 1000
         for key in ("plant_ess_max_charging_limit", "plant_ess_max_discharging_limit",
-                    "plant_pv_max_power_limit", "plant_pcs_maximum_export_limitation",
+                    "plant_pv_max_power_limit", "plant_grid_point_maximum_export_limitation",
+                    "plant_grid_maximum_import_limitation", "plant_pcs_maximum_export_limitation",
                     "plant_pcs_maximum_import_limitation"):
             with self.subTest(key=key):
                 unit, plant = self._new_plant()

@@ -45,13 +45,16 @@ _LOGGER = logging.getLogger(__name__)
 POWER_LIMIT_UNSET = 0xFFFFFFFF / 1000
 
 # Power limits that `sigen.clear_power_limit` can return to POWER_LIMIT_UNSET.
-# V2.10 documents the marker for the PCS limits, and the ESS and PV limits
-# read it back on devices with no stored setpoint. The grid point limits are
-# excluded: no unset value is documented or has been observed for them.
+# V2.10 documents the marker for the PCS limits only. The ESS and PV limits
+# read it back on devices with no stored setpoint, and the grid point limits
+# accepted and read back the marker on a SigenStor EC 15.0 TP
+# (V100R001C21SPC117).
 CLEARABLE_POWER_LIMITS = frozenset({
     "plant_ess_max_charging_limit",
     "plant_ess_max_discharging_limit",
     "plant_pv_max_power_limit",
+    "plant_grid_point_maximum_export_limitation",
+    "plant_grid_maximum_import_limitation",
     "plant_pcs_maximum_export_limitation",
     "plant_pcs_maximum_import_limitation",
 })
@@ -1077,7 +1080,7 @@ class SigenergyNumber(SigenergyEntity, NumberEntity): # pylint: disable=abstract
         await self.entity_description.set_value_fn(self.coordinator, identifier, value)
 
     async def async_clear_power_limit(self) -> None:
-        """Return a stored ESS, PV or PCS power limit to its unset marker."""
+        """Return a stored ESS, PV, grid point or PCS power limit to its unset marker."""
         key = self.entity_description.key
         if key not in CLEARABLE_POWER_LIMITS:
             raise HomeAssistantError(

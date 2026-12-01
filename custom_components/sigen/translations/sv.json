@@ -1874,7 +1874,7 @@
       "message": "Det går inte att styra {entity_id}: mätdata saknas."
     },
     "power_limit_not_clearable": {
-      "message": "Det går inte att rensa {entity_id}. Bara gränserna för batteriets laddning och urladdning, solcellseffekt och PCS-effekt kan rensas."
+      "message": "Det går inte att rensa {entity_id}. Bara effektgränserna för batteriet, solcellerna, elnätet och PCS kan rensas."
     }
   },
   "services": {
@@ -1910,7 +1910,7 @@
     },
     "clear_power_limit": {
       "name": "Rensa effektgräns",
-      "description": "Tar bort den lagrade gränsen för batteriets laddning, batteriets urladdning, solcellseffekt eller PCS-effekt så att ingen gräns är inställd."
+      "description": "Tar bort den lagrade gränsen för batteriets laddning, batteriets urladdning, solcellseffekt, nätimport, nätexport eller PCS-effekt så att ingen gräns är inställd."
     }
   }
 }

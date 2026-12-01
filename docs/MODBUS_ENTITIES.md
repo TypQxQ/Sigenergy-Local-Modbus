@@ -125,10 +125,11 @@ data:
   option: "Maximum Self Consumption"
 ```
 
-To remove a stored ESS charging, ESS discharging, PV or PCS power limit, use
+To remove a stored ESS, PV, grid or PCS power limit, use
 `sigen.clear_power_limit` on its number entity. The number then shows no
-value, which is how the device reports a limit that is not set. The grid
-import and export limits cannot be cleared this way.
+value, which is how the device reports a limit that is not set. Sigenergy
+documents this unset value only for the PCS limits. Check measured power
+before relying on a cleared grid limit.
 
 ```yaml
 action: sigen.clear_power_limit

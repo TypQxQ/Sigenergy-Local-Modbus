@@ -103,7 +103,8 @@ class TestMissingControlReadings(unittest.IsolatedAsyncioTestCase):
     async def test_clear_power_limit_writes_unset_marker_and_shows_no_value(self):
         unset = 0xFFFFFFFF / 1000
         clearable = {'plant_ess_max_charging_limit', 'plant_ess_max_discharging_limit',
-                     'plant_pv_max_power_limit', 'plant_pcs_maximum_export_limitation',
+                     'plant_pv_max_power_limit', 'plant_grid_point_maximum_export_limitation',
+                     'plant_grid_maximum_import_limitation', 'plant_pcs_maximum_export_limitation',
                      'plant_pcs_maximum_import_limitation'}
         self.assertEqual(clearable, self.scope['CLEARABLE_POWER_LIMITS'])
         self.assertEqual(unset, self.scope['POWER_LIMIT_UNSET'])
@@ -121,8 +122,7 @@ class TestMissingControlReadings(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(e.native_value)
 
     async def test_clear_power_limit_rejects_other_numbers_and_missing_readings(self):
-        for key in ('plant_grid_point_maximum_export_limitation',
-                    'plant_grid_maximum_import_limitation',
+        for key in ('plant_active_power_fixed_target',
                     'plant_reactive_power_regulation_gradient'):
             with self.subTest(key=key):
                 e = self.entity('number', key, {key: 1.0})
