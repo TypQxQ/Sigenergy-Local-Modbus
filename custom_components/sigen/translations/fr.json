@@ -1860,36 +1860,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Définir le mode de fonctionnement",
-      "description": "Définissez le mode de fonctionnement du système Sigenergy.",
-      "fields": {
-        "mode": {
-          "name": "Mode",
-          "description": "Le mode de fonctionnement à définir."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Définir le mode de pilotage EMS à distance",
-      "description": "Définissez le mode de pilotage EMS à distance du système Sigenergy.",
-      "fields": {
-        "mode": {
-          "name": "Mode",
-          "description": "Le mode de pilotage EMS à distance à définir."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Définir la limite de puissance",
-      "description": "Définissez une limite de puissance pour le système Sigenergy.",
-      "fields": {
-        "value": {
-          "name": "Valeur",
-          "description": "La valeur de la limite de puissance à définir."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Effacer la limite de puissance",
       "description": "Supprime la limite enregistrée de puissance de charge ESS, de décharge ESS, PV, d’import réseau, d’export réseau ou PCS afin qu’aucune limite ne soit définie."

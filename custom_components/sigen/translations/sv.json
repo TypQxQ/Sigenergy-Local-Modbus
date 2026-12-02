@@ -1878,36 +1878,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Ställ in driftläge",
-      "description": "Ställ in Sigenergy-systemets driftläge.",
-      "fields": {
-        "mode": {
-          "name": "Läge",
-          "description": "Driftläget som ska användas."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Ställ in fjärrstyrningsläge för EMS",
-      "description": "Ställ in Sigenergy-systemets fjärrstyrningsläge för EMS.",
-      "fields": {
-        "mode": {
-          "name": "Läge",
-          "description": "Fjärrstyrningsläget som ska användas."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Ställ in effektgräns",
-      "description": "Ställ in en effektgräns för Sigenergy-systemet.",
-      "fields": {
-        "value": {
-          "name": "Värde",
-          "description": "Effektgränsen som ska användas."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Rensa effektgräns",
       "description": "Tar bort den lagrade gränsen för batteriets laddning, batteriets urladdning, solcellseffekt, nätimport, nätexport eller PCS-effekt så att ingen gräns är inställd."

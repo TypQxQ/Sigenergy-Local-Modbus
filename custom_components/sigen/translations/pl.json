@@ -1860,36 +1860,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Ustaw tryb pracy",
-      "description": "Ustaw tryb pracy systemu Sigenergy.",
-      "fields": {
-        "mode": {
-          "name": "Tryb",
-          "description": "Tryb pracy do ustawienia."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Ustaw tryb zdalnego sterowania EMS",
-      "description": "Ustaw tryb zdalnego sterowania EMS systemu Sigenergy.",
-      "fields": {
-        "mode": {
-          "name": "Tryb",
-          "description": "Tryb zdalnego sterowania EMS do ustawienia."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Ustaw limit mocy",
-      "description": "Ustaw limit mocy systemu Sigenergy.",
-      "fields": {
-        "value": {
-          "name": "Wartość",
-          "description": "Wartość limitu mocy do ustawienia."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Wyczyść limit mocy",
       "description": "Usuwa zapisany limit mocy ładowania ESS, rozładowania ESS, PV, poboru z sieci, oddawania do sieci lub PCS, tak aby żaden limit nie był ustawiony."

@@ -1860,36 +1860,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Betriebsmodus festlegen",
-      "description": "Legen Sie den Betriebsmodus des Sigenergy-Systems fest.",
-      "fields": {
-        "mode": {
-          "name": "Modus",
-          "description": "Der einzustellende Betriebsmodus."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "EMS-Fernsteuerungsmodus festlegen",
-      "description": "Legen Sie den EMS-Fernsteuerungsmodus des Sigenergy-Systems fest.",
-      "fields": {
-        "mode": {
-          "name": "Modus",
-          "description": "Der einzustellende EMS-Fernsteuerungsmodus."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Leistungsgrenze festlegen",
-      "description": "Legen Sie eine Leistungsgrenze für das Sigenergy-System fest.",
-      "fields": {
-        "value": {
-          "name": "Wert",
-          "description": "Der einzustellende Leistungsgrenzwert."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Leistungsgrenze löschen",
       "description": "Entfernt die gespeicherte Grenze für ESS-Ladeleistung, ESS-Entladeleistung, PV-Leistung, Netzbezug, Netzeinspeisung oder PCS-Leistung, sodass keine Grenze gesetzt ist."

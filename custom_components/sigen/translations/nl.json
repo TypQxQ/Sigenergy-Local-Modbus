@@ -1860,36 +1860,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Bedrijfsmodus instellen",
-      "description": "Stel de bedrijfsmodus van het Sigenergy-systeem in.",
-      "fields": {
-        "mode": {
-          "name": "Modus",
-          "description": "De bedrijfsmodus die moet worden ingesteld."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "EMS-besturingsmodus op afstand instellen",
-      "description": "Stel de EMS-besturingsmodus op afstand van het Sigenergy-systeem in.",
-      "fields": {
-        "mode": {
-          "name": "Modus",
-          "description": "De EMS-besturingsmodus op afstand die moet worden ingesteld."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Vermogenslimiet instellen",
-      "description": "Stel een vermogenslimiet voor het Sigenergy-systeem in.",
-      "fields": {
-        "value": {
-          "name": "Waarde",
-          "description": "De waarde van de vermogenslimiet die moet worden ingesteld."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Vermogenslimiet wissen",
       "description": "Verwijdert de opgeslagen limiet voor ESS-laadvermogen, ESS-ontlaadvermogen, PV-vermogen, netafname, netteruglevering of PCS-vermogen, zodat er geen limiet is ingesteld."

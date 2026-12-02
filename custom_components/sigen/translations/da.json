@@ -1878,36 +1878,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Indstil driftstilstand",
-      "description": "Indstil Sigenergy-systemets driftstilstand.",
-      "fields": {
-        "mode": {
-          "name": "Tilstand",
-          "description": "Den driftstilstand, der skal indstilles."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Indstil fjernstyret EMS-tilstand",
-      "description": "Indstil Sigenergy-systemets fjernstyrede EMS-tilstand.",
-      "fields": {
-        "mode": {
-          "name": "Tilstand",
-          "description": "Den fjernstyrede EMS-tilstand, der skal indstilles."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Indstil effektgrænse",
-      "description": "Indstil en effektgrænse for Sigenergy-systemet.",
-      "fields": {
-        "value": {
-          "name": "Værdi",
-          "description": "Den effektgrænseværdi, der skal indstilles."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Ryd effektgrænse",
       "description": "Fjern den gemte grænse for ESS-ladeeffekt, ESS-afladeeffekt, PV-effekt, netimport, neteksport eller PCS-effekt, så der ikke er nogen grænse indstillet."

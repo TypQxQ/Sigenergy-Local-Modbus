@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -110,6 +111,21 @@ class TestReleasePackage(unittest.TestCase):
         self.commit()
         result = build_release(self.repository, "v.1.3.0.0", self.output)
         self.assertEqual("false", result["prerelease"])
+
+
+class TestReleaseNotes(unittest.TestCase):
+    def test_release_notes_use_only_absolute_links(self):
+        # The notes become the GitHub release body and the Announcements
+        # discussion, where a relative link resolves outside the repository.
+        releases = Path(__file__).resolve().parents[1] / "docs" / "releases"
+        notes = sorted(releases.glob("*.md"))
+        self.assertTrue(notes)
+        for path in notes:
+            text = path.read_text(encoding="utf-8")
+            targets = re.findall(r"\]\(([^)\s]+)", text) + re.findall(r"^\[[^\]]+\]:\s*(\S+)", text, re.M)
+            for target in targets:
+                with self.subTest(note=path.name, target=target):
+                    self.assertRegex(target, r"^(https?://|mailto:)")
 
 
 if __name__ == "__main__":

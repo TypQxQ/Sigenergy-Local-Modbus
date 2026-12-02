@@ -148,7 +148,7 @@ using a sensor such as **Battery power**.
 
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
-| Remote EMS (controlled by Home Assistant) | `switch.turn_on` / `switch.turn_off` | Let Home Assistant choose how the system manages power. Turn this off to give up remote control. | Enabling it changes the plant EMS work mode to Remote EMS. | Hybrid / PV | Disabled |
+| Remote EMS (controlled by Home Assistant) | `switch.turn_on` / `switch.turn_off` | Let Home Assistant choose how the system manages power. Turn this off to give up remote control. | Enabling it changes the plant EMS work mode to Remote EMS. Turning it off may not restore the previous work mode; see [Remote EMS modes](#remote-ems-modes). | Hybrid / PV | Disabled |
 | Remote EMS control mode | `select.select_option` | Choose a [Remote EMS mode](#remote-ems-modes), such as using your own solar power first or asking the battery to charge. | Remote EMS on. Home Assistant requires the enabled state to be read back. | Hybrid / PV | Disabled |
 | Independent phase power control | `switch.turn_on` / `switch.turn_off` | Allow different power settings for each of the three AC phases. | L1/L2/L3/N output type. See the [phase setpoints](#per-phase-power-setpoints). | SigenStor / Sigen Hybrid / M1-HYB | Disabled |
 | Plant power | `switch.turn_on` / `switch.turn_off` | Start or stop the whole Sigenergy installation. Stopping it can cut its power output. | No specific EMS mode listed | Hybrid / PV | Disabled |
@@ -181,7 +181,10 @@ Use the explicit options above. In 2.0.1, selecting `Unknown` sends the
 Turning Remote EMS off may not bring back the EMS work mode used before. On a
 SigenStor EC 15.0 TP with firmware `V100R001C21SPC117`, the plant switched
 from Sigen AI mode to Maximum Self Consumption. Check **EMS work mode**
-afterwards and choose the mode again in the mySigen app if needed.
+afterwards. Modbus cannot set the work mode. Choose it again in the mySigen app
+or with the **Operating mode** select of the
+[Sigenergy ESS – mySigen cloud](https://github.com/TypQxQ/Sigenergy-Local-Modbus-mySigen)
+add-on.
 
 ### Power limits and battery charge levels
 
@@ -207,6 +210,13 @@ power flows. If Home Assistant shows
 | ESS discharge cut-off state of charge | `number.set_value` | Set the battery percentage at which normal discharging stops. Range is 0 to 100%. | No specific EMS mode listed | ESS | Disabled |
 | Grid import power factor adjustment | `number.set_value` | Set the power factor while drawing power from the grid. The allowed ranges are −0.999 to −0.8 and 0.8 to 1. | During grid import. With a grid sensor it targets the grid connection point. Without a grid sensor it targets inverter power. | Sigen PV M1-HYB | Disabled |
 | Grid export power factor adjustment | `number.set_value` | Set the power factor while sending power to the grid. The allowed ranges are −0.999 to −0.8 and 0.8 to 1. | During grid export. With a grid sensor it targets the grid connection point. Without a grid sensor it targets inverter power. | Sigen PV M1-HYB | Disabled |
+
+The grid export and import limits cap the total of all three phases, not each
+phase. To protect the main fuses, stay below fuse current × phase voltage × 3,
+for example 20 A × 230 V × 3 = 13.8 kW, and leave room for uneven phases. On
+one house importing 12 kW, a single phase carried 36% of the total. The import
+limit can only reduce power the system controls, such as charging the battery
+from the grid. It cannot limit household loads.
 
 ### Direct PCS power setpoints
 
