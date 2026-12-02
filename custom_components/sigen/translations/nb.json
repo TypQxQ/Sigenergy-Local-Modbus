@@ -1874,36 +1874,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Angi driftsmodus",
-      "description": "Angi driftsmodus for Sigenergy-systemet.",
-      "fields": {
-        "mode": {
-          "name": "Modus",
-          "description": "Driftsmodusen som skal angis."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Angi fjernstyrt EMS-modus",
-      "description": "Angi fjernstyrt EMS-modus for Sigenergy-systemet.",
-      "fields": {
-        "mode": {
-          "name": "Modus",
-          "description": "Den fjernstyrte EMS-modusen som skal angis."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Angi effektgrense",
-      "description": "Angi en effektgrense for Sigenergy-systemet.",
-      "fields": {
-        "value": {
-          "name": "Verdi",
-          "description": "Effektgrenseverdien som skal angis."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Fjern effektgrense",
       "description": "Fjerner den lagrede grensen for ESS-ladeeffekt, ESS-utladingseffekt, PV-effekt, nettimport, netteksport eller PCS-effekt, slik at ingen grense er satt."

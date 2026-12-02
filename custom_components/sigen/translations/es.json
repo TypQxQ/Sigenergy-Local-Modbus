@@ -1860,36 +1860,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Establecer el modo de funcionamiento",
-      "description": "Establezca el modo de funcionamiento del sistema Sigenergy.",
-      "fields": {
-        "mode": {
-          "name": "Modo",
-          "description": "El modo de funcionamiento que se va a establecer."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Establecer el modo de control EMS remoto",
-      "description": "Establezca el modo de control EMS remoto del sistema Sigenergy.",
-      "fields": {
-        "mode": {
-          "name": "Modo",
-          "description": "El modo de control EMS remoto que se va a establecer."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Establecer el límite de potencia",
-      "description": "Establezca un límite de potencia para el sistema Sigenergy.",
-      "fields": {
-        "value": {
-          "name": "Valor",
-          "description": "El valor del límite de potencia que se va a establecer."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Borrar el límite de potencia",
       "description": "Elimina el límite almacenado de potencia de carga del ESS, de descarga del ESS, FV, de importación o exportación de red o del PCS para que no quede ningún límite establecido."

@@ -1860,36 +1860,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Aseta käyttötila",
-      "description": "Aseta Sigenergy-järjestelmän käyttötila.",
-      "fields": {
-        "mode": {
-          "name": "Tila",
-          "description": "Asetettava käyttötila."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Aseta EMS-etäohjaustila",
-      "description": "Aseta Sigenergy-järjestelmän EMS-etäohjaustila.",
-      "fields": {
-        "mode": {
-          "name": "Tila",
-          "description": "Asetettava EMS-etäohjaustila."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Aseta tehoraja",
-      "description": "Aseta Sigenergy-järjestelmän tehoraja.",
-      "fields": {
-        "value": {
-          "name": "Arvo",
-          "description": "Asetettava tehorajan arvo."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Poista tehoraja",
       "description": "Poistaa tallennetun ESS:n lataustehon, ESS:n purkutehon, aurinkosähkötehon, verkosta oton, verkkoon syötön tai PCS:n tehon rajan, jolloin rajaa ei ole asetettu."

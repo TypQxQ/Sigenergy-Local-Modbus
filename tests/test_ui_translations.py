@@ -72,7 +72,7 @@ class TestUICatalogues(unittest.TestCase):
                      ("entity", "sensor", "plant_general_alarm1", "state_attributes", "alarm_codes", "state", "bit_1"),
                      ("selector", "device_type", "options", "new_plant"),
                      ("exceptions", "invalid_pcc_power_factor", "message"),
-                     ("services", "set_power_limit", "description"),
+                     ("services", "clear_power_limit", "name"),
                      ("services", "clear_power_limit", "description"),
                      ("exceptions", "power_limit_not_clearable", "message"))
             for path in paths:
@@ -157,14 +157,34 @@ class TestUICatalogues(unittest.TestCase):
             "state_attributes"]["alarm_codes"]["state"]["bit_0"])
 
     def test_action_names_and_fields_match_existing_service_contracts(self):
-        # Services remain identified by their original keys. The only added
-        # action is clear_power_limit, which takes no fields.
-        self.assertEqual({"set_operation_mode", "set_remote_ems_control_mode", "set_power_limit",
-                          "clear_power_limit"},
-                         set(self.en["services"]))
-        expected_fields = {"set_power_limit": {"value"}, "clear_power_limit": set()}
-        for key, item in self.en["services"].items():
-            self.assertEqual(expected_fields.get(key, {"mode"}), set(item.get("fields", {})))
+        # clear_power_limit is the only action and takes no fields.
+        self.assertEqual({"clear_power_limit"}, set(self.en["services"]))
+        for item in self.en["services"].values():
+            self.assertEqual(set(), set(item.get("fields", {})))
+
+    def test_every_described_action_is_registered(self):
+        # Descriptions without a registration are invisible in Home Assistant
+        # and only mislead readers of services.yaml and the translations.
+        import yaml
+        constants = {
+            node.targets[0].id: node.value.value
+            for node in ast.parse((P / "const.py").read_text(encoding="utf-8")).body
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+            and isinstance(node.targets[0], ast.Name) and node.targets[0].id.startswith("SERVICE_")
+        }
+        registered = {}
+        for node in ast.walk(ast.parse((P / "__init__.py").read_text(encoding="utf-8"))):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "async_register_platform_entity_service"):
+                name = constants[node.args[2].id]
+                keywords = {k.arg: k.value.value for k in node.keywords
+                            if isinstance(k.value, ast.Constant)}
+                registered[name] = keywords["entity_domain"]
+        described = yaml.safe_load((P / "services.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(set(registered), set(described))
+        self.assertEqual(set(registered), set(self.en["services"]))
+        for name, domain in registered.items():
+            self.assertEqual(domain, described[name]["target"]["entity"]["domain"])
 
 
 class TestAlarmDetailBehavior(unittest.TestCase):

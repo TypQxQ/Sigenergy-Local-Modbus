@@ -1878,36 +1878,6 @@
     }
   },
   "services": {
-    "set_operation_mode": {
-      "name": "Set operation mode",
-      "description": "Set the operation mode of the Sigenergy system.",
-      "fields": {
-        "mode": {
-          "name": "Mode",
-          "description": "The operation mode to set."
-        }
-      }
-    },
-    "set_remote_ems_control_mode": {
-      "name": "Set remote EMS control mode",
-      "description": "Set the remote EMS control mode of the Sigenergy system.",
-      "fields": {
-        "mode": {
-          "name": "Mode",
-          "description": "The remote EMS control mode to set."
-        }
-      }
-    },
-    "set_power_limit": {
-      "name": "Set power limit",
-      "description": "Set a power limit for the Sigenergy system.",
-      "fields": {
-        "value": {
-          "name": "Value",
-          "description": "The power limit value to set."
-        }
-      }
-    },
     "clear_power_limit": {
       "name": "Clear power limit",
       "description": "Remove the stored ESS charging, ESS discharging, PV, grid import, grid export or PCS power limit so that no limit is set."
