@@ -79,12 +79,14 @@ class TestRediscoveryTiming(unittest.IsolatedAsyncioTestCase):
         plant = self.hub._plant._group
         grid_at = done_at = None
         for poll in range(1, limit + 1):
-            start = clock[0]
             self.phase = "poll"
             await self.hub.async_read_inverter_data("Inverter")
             await self.hub.async_read_plant_data()
+            # Like async_schedule_discovery, which runs after the poll, and HA,
+            # which schedules the next poll one interval after this one ends.
+            poll_end = clock[0]
             self.phase = "discovery"
-            await self.hub._async_discover_endpoint(endpoint, start + INTERVAL - 1, INTERVAL)
+            await self.hub._async_discover_endpoint(endpoint, poll_end + INTERVAL - 1, INTERVAL)
             if grid_at is None and all(plant.is_supported(f) is True for f in GRID_FIELDS):
                 grid_at = poll
                 if until_grid:
@@ -92,7 +94,7 @@ class TestRediscoveryTiming(unittest.IsolatedAsyncioTestCase):
             if not any(group._probe_queue for _k, _e, _r, group in self.hub._bindings):
                 done_at = poll
                 break
-            clock[0] = max(clock[0], start + INTERVAL)
+            clock[0] = max(clock[0], poll_end + INTERVAL)
         return grid_at, done_at
 
     async def _start(self, request_seconds):
@@ -142,8 +144,8 @@ class TestRediscoveryTiming(unittest.IsolatedAsyncioTestCase):
         return result
 
     # Measured 2026-12-02 with DEV-like rejections at 5 s polling:
-    #   fast link: grid sensors by poll 2, discovery done by poll 12-13;
-    #   slow link: grid sensors by poll 13-26, discovery done by poll 142-150.
+    #   fast link: grid sensors by poll 1-2, discovery done by poll 10-11;
+    #   slow link: grid sensors by poll 6-14, discovery done by poll 71-76.
     # On DEV (SigenStor EC 15.0 TP, SPC117, wired) the real cache edits gave:
     #   firmware change: grid sensors after 10.2 s (poll 3), done after ~24 s;
     #   definitions change: grid sensors after 5.2 s (poll 2), done after ~18 s.
