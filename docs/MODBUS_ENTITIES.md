@@ -197,7 +197,7 @@ power flows. If Home Assistant shows
 
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
-| Apply ESS and PV limits in all EMS modes | `switch.turn_on` / `switch.turn_off` | Apply the three stored ESS and PV maximum power limits in every EMS mode. | V2.10 specifies that when this switch is off, the three limits can still apply in Remote EMS mode. A SigenStor EC 15.0 TP with firmware `V100R001C21SPC117` followed the ESS charging and discharging limits in Remote EMS command modes with this switch off. Confirm this behavior on your firmware. | Supported V2.10 register | Disabled |
+| Apply ESS and PV limits in all EMS modes | `switch.turn_on` / `switch.turn_off` | Apply the three stored ESS and PV maximum power limits in every EMS mode. | V2.10 specifies that when this switch is off, the three limits can still apply in Remote EMS mode. A SigenStor EC 15.0 TP with firmware `V100R001C21SPC117` followed the ESS charging and discharging limits in Remote EMS command modes with this switch off. In Sigen AI mode the same SigenStor ignored a 0.5 kW ESS discharging limit while this switch was off, and held discharging at 0.5 kW within about 5 seconds of turning it on. Confirm this behavior on your firmware. | Supported V2.10 register | Disabled |
 | ESS maximum charging power limit | `number.set_value` | Set how fast the battery is allowed to charge. Home Assistant offers 0 to 100 kW, up to the battery's rated charging power. | Firmware dependent | ESS | Disabled |
 | ESS maximum discharging power limit | `number.set_value` | Set how fast the battery is allowed to supply power. Home Assistant offers 0 to 100 kW, up to the battery's rated discharging power. | Firmware dependent | ESS | Disabled |
 | PV maximum power limit | `number.set_value` | Set the maximum power the system can take from the solar panels. Range in Home Assistant is 0 to 100 kW. | Firmware dependent | Hybrid | Disabled |
@@ -215,8 +215,15 @@ The grid export and import limits cap the total of all three phases, not each
 phase. To protect the main fuses, stay below fuse current × phase voltage × 3,
 for example 20 A × 230 V × 3 = 13.8 kW, and leave room for uneven phases. On
 one house importing 12 kW, a single phase carried 36% of the total. The import
-limit can only reduce power the system controls, such as charging the battery
-from the grid. It cannot limit household loads.
+limit can only reduce power the system controls. It cannot switch off household
+loads; what the battery and solar panels can't cover still comes from the grid.
+
+A SigenStor EC 15.0 TP with firmware `V100R001C21SPC117` enforced the import
+limit in Remote EMS command charging (grid first) at 5 kW, with about 2 kW of
+house load. A 3 kW limit held import at about 3.1 kW and cut charging to about
+0.8 kW. A 1 kW limit, below the house load, held import at about 0.9–1.0 kW by
+discharging the battery at about 1.1 kW. Each change took 5 to 20 seconds to
+take effect.
 
 ### Direct PCS power setpoints
 
