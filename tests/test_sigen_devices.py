@@ -115,6 +115,67 @@ class TestSigenergyPlant(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(0.0, data[names[0]])
         self.assertEqual(1.25, data[names[1]])
 
+    async def test_v210_grid_phases_keep_sign_zero_and_unsigned_voltage(self) -> None:
+        unit, plant = self._new_plant()
+        unit.load_raw({"input": dict(enumerate(
+            (0xFFFF, 0xFB2E, 0, 0, 0, 1954, 0, 23089, 0, 22923, 0x8000, 0),
+            start=30292,
+        ))})
+
+        data = await plant.async_update()
+
+        for phase, expected in zip("abc", (-12.34, 0.0, 19.54), strict=True):
+            self.assertAlmostEqual(expected, data[f"plant_grid_sensor_phase_{phase}_current"])
+        for phase, expected in zip("abc", (230.89, 229.23, 21474836.48), strict=True):
+            self.assertAlmostEqual(expected, data[f"plant_grid_sensor_phase_{phase}_voltage"])
+        self.assertTrue(any(event.address == 30292 for event in unit.read_events))
+        self.assertFalse(any(30287 <= event.address < 30292 for event in unit.read_events))
+
+    async def test_v210_holding_registers_are_discovered_independently(self) -> None:
+        gradient = "plant_reactive_power_regulation_gradient"
+        enable = "plant_remote_ems_power_limit_global_enable"
+        for gradient_supported, enable_supported in (
+            (True, True), (True, False), (False, True), (False, False)
+        ):
+            with self.subTest(gradient=gradient_supported, enable=enable_supported):
+                unit, plant = self._new_plant()
+                unit.load_raw({"holding": {40160: 0, 40161: 2500, 40162: 0}})
+                if not gradient_supported:
+                    unit.fail_read(40160, IllegalDataAddressError(2), register_type="holding")
+                if not enable_supported:
+                    unit.fail_read(40162, IllegalDataAddressError(2), register_type="holding")
+
+                before = dict(unit.holding)
+                data = await plant.async_update()
+
+                self.assertIs(plant.is_supported(gradient), gradient_supported)
+                self.assertIs(plant.is_supported(enable), enable_supported)
+                self.assertEqual(2.5 if gradient_supported else None, data[gradient])
+                self.assertEqual(0 if enable_supported else None, data[enable])
+                self.assertEqual(before, unit.holding)
+                for key, supported in ((gradient, gradient_supported), (enable, enable_supported)):
+                    if supported:
+                        continue
+                    with self.assertRaises(AttributeError):
+                        await plant.async_write(key, 1)
+                self.assertEqual(before, unit.holding)
+
+    async def test_v210_control_writes_use_the_documented_words(self) -> None:
+        unit, plant = self._new_plant()
+        await plant.async_update()
+        gradient = "plant_reactive_power_regulation_gradient"
+        enable = "plant_remote_ems_power_limit_global_enable"
+
+        with patch.object(unit, "write_registers", wraps=unit.write_registers) as write:
+            await plant.async_write(gradient, 1.234)
+        write.assert_awaited_once_with(40160, [0, 1234])
+        self.assertAlmostEqual(1.234, (await plant.async_update())[gradient])
+        for value in (1, 0):
+            with patch.object(unit, "write_register", wraps=unit.write_register) as write:
+                await plant.async_write(enable, value)
+            write.assert_awaited_once_with(40162, value)
+            self.assertEqual(value, (await plant.async_update())[enable])
+
     async def test_narrows_around_an_unsupported_register_and_decodes_gain(self) -> None:
         unit, plant = self._new_plant()
         soh_addr = self.defs.PLANT_RUNNING_INFO_REGISTERS["plant_ess_soh"].address
@@ -161,6 +222,24 @@ class TestSigenergyPlant(unittest.IsolatedAsyncioTestCase):
         await plant.async_write("plant_ess_max_charging_limit", 500)
         addr = self.defs.PLANT_PARAMETER_REGISTERS["plant_ess_max_charging_limit"].address
         self.assertIsNotNone(unit.holding.get(addr))
+
+    async def test_cleared_power_limits_write_and_read_back_all_ones(self) -> None:
+        # Mirrors number.CLEARABLE_POWER_LIMITS and POWER_LIMIT_UNSET.
+        unset = 0xFFFFFFFF / 1000
+        for key in ("plant_ess_max_charging_limit", "plant_ess_max_discharging_limit",
+                    "plant_pv_max_power_limit", "plant_grid_point_maximum_export_limitation",
+                    "plant_grid_maximum_import_limitation", "plant_pcs_maximum_export_limitation",
+                    "plant_pcs_maximum_import_limitation"):
+            with self.subTest(key=key):
+                unit, plant = self._new_plant()
+                address = self.defs.PLANT_PARAMETER_REGISTERS[key].address
+                await plant.async_write(key, 20.0)
+                self.assertEqual([0, 20000], [unit.holding[address], unit.holding[address + 1]])
+
+                await plant.async_write(key, unset)
+
+                self.assertEqual([0xFFFF, 0xFFFF], [unit.holding[address], unit.holding[address + 1]])
+                self.assertEqual(unset, (await plant.async_update())[key])
 
     async def test_write_to_confirmed_unsupported_register_raises(self) -> None:
         unit, plant = self._new_plant()

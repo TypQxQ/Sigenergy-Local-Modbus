@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Maximal verfügbare Entladeleistung"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Strom Netzphase A"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Strom Netzphase B"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Strom Netzphase C"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Spannung Netzphase A"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Spannung Netzphase B"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Spannung Netzphase C"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Wirkleistung Netzphase A"
       },
@@ -1652,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Netzcode] Wirkleistungsregelgradient"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Regelgradient für Blindleistung"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Netzcode] LVRT-Blindleistungskompensationsfaktor"
       },
@@ -1764,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "EMS-Fernsteuerung (durch Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "ESS- und PV-Grenzwerte in allen EMS-Modi anwenden"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Unabhängige Phasenleistungsregelung"
       },
@@ -1822,11 +1846,17 @@
     "invalid_ac_charger_current": {
       "message": "Der Ladestrom kann nicht auf {value} A eingestellt werden. Verwende einen Wert zwischen 6 und {maximum} A."
     },
+    "invalid_reactive_power_gradient": {
+      "message": "Der Blindleistungsgradient kann nicht auf {value} %/s gesetzt werden. Verwende einen Wert zwischen 0 und 5 %/s."
+    },
     "invalid_pcc_power_factor": {
       "message": "Der PCC-Leistungsfaktor kann nicht auf {value} gesetzt werden. Verwenden Sie -0.999 bis -0.8 oder 0.8 bis 1."
     },
     "coordinator_unavailable": {
       "message": "{entity_id} kann nicht gesteuert werden: Gerätedaten sind nicht verfügbar."
+    },
+    "power_limit_not_clearable": {
+      "message": "{entity_id} kann nicht gelöscht werden. Nur die Leistungsgrenzen für ESS, PV, Netz und PCS können gelöscht werden."
     }
   },
   "services": {
@@ -1859,6 +1889,10 @@
           "description": "Der einzustellende Leistungsgrenzwert."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Leistungsgrenze löschen",
+      "description": "Entfernt die gespeicherte Grenze für ESS-Ladeleistung, ESS-Entladeleistung, PV-Leistung, Netzbezug, Netzeinspeisung oder PCS-Leistung, sodass keine Grenze gesetzt ist."
     }
   }
 }

@@ -62,3 +62,9 @@ set_power_limit:
           max: 100
           step: 0.1
           unit_of_measurement: kW
+
+clear_power_limit:
+  target:
+    entity:
+      integration: sigen
+      domain: number

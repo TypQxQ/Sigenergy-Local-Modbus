@@ -97,9 +97,9 @@ sensor and the phases named in the row.
 - The **ride-through** and **frequency response** controls in this guide
   list **SigenStor or Sigen Hybrid**.
 
-The model labels follow Sigenergy's V2.9 reference. Check **When it applies**
-for any mode or wiring requirement and **Default** to see whether you need
-to enable the entity in Home Assistant.
+The model labels follow Sigenergy's V2.9 reference and the V2.10 notes for
+the grid phase current and voltage sensors. Check **When it applies** for
+mode or wiring requirements and **Default** for entity activation in Home Assistant.
 
 ## Home Assistant actions
 
@@ -123,6 +123,18 @@ target:
   entity_id: select.example_remote_ems_control_mode
 data:
   option: "Maximum Self Consumption"
+```
+
+To remove a stored ESS, PV, grid or PCS power limit, use
+`sigen.clear_power_limit` on its number entity. The number then shows no
+value, which is how the device reports a limit that is not set. Sigenergy
+documents this unset value only for the PCS limits. Check measured power
+before relying on a cleared grid limit.
+
+```yaml
+action: sigen.clear_power_limit
+target:
+  entity_id: number.example_pv_max_power_limit
 ```
 
 **When it applies** tells you which mode or conditions the control needs.
@@ -166,6 +178,11 @@ retrying. Verify measured power separately when the goal is to change a power fl
 Use the explicit options above. In 2.0.1, selecting `Unknown` sends the
 **PCS Remote Control** command.
 
+Turning Remote EMS off may not bring back the EMS work mode used before. On a
+SigenStor EC 15.0 TP with firmware `V100R001C21SPC117`, the plant switched
+from Sigen AI mode to Maximum Self Consumption. Check **EMS work mode**
+afterwards and choose the mode again in the mySigen app if needed.
+
 ### Power limits and battery charge levels
 
 A power limit sets the most power that can flow. A **grid** limit applies
@@ -177,9 +194,10 @@ power flows. If Home Assistant shows
 
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
-| ESS maximum charging power limit | `number.set_value` | Set how fast the battery is allowed to charge. Home Assistant offers 0 to 100 kW, up to the battery's rated charging power. | All EMS modes | ESS | Disabled |
-| ESS maximum discharging power limit | `number.set_value` | Set how fast the battery is allowed to supply power. Home Assistant offers 0 to 100 kW, up to the battery's rated discharging power. | All EMS modes | ESS | Disabled |
-| PV maximum power limit | `number.set_value` | Set the maximum power the system can take from the solar panels. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid | Disabled |
+| Apply ESS and PV limits in all EMS modes | `switch.turn_on` / `switch.turn_off` | Apply the three stored ESS and PV maximum power limits in every EMS mode. | V2.10 specifies that when this switch is off, the three limits can still apply in Remote EMS mode. A SigenStor EC 15.0 TP with firmware `V100R001C21SPC117` followed the ESS charging and discharging limits in Remote EMS command modes with this switch off. Confirm this behavior on your firmware. | Supported V2.10 register | Disabled |
+| ESS maximum charging power limit | `number.set_value` | Set how fast the battery is allowed to charge. Home Assistant offers 0 to 100 kW, up to the battery's rated charging power. | Firmware dependent | ESS | Disabled |
+| ESS maximum discharging power limit | `number.set_value` | Set how fast the battery is allowed to supply power. Home Assistant offers 0 to 100 kW, up to the battery's rated discharging power. | Firmware dependent | ESS | Disabled |
+| PV maximum power limit | `number.set_value` | Set the maximum power the system can take from the solar panels. Range in Home Assistant is 0 to 100 kW. | Firmware dependent | Hybrid | Disabled |
 | Grid export power limit | `number.set_value` | Set the most power your installation can send to the public grid. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid / PV · grid sensor | Disabled |
 | Grid import power limit | `number.set_value` | Set the most power your installation can draw from the public grid. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid / PV · grid sensor | Disabled |
 | PCS export power limit | `number.set_value` | Set the most power the inverter itself can send out through its AC connection. Range in Home Assistant is 0 to 100 kW. | All EMS modes | Hybrid / PV | Disabled |
@@ -242,6 +260,7 @@ up for. The frequency settings below use it as their starting point.
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
 | [Grid code] active power regulation gradient | `number.set_value` | Set how quickly useful power can change. Home Assistant offers 0 to 5% of rated power per second. | No specific EMS mode listed | Hybrid / PV | Disabled |
+| Reactive power regulation gradient | `number.set_value` | Set how quickly reactive power can change. The beta offers a provisional 0–5 %/s range in 0.001 %/s steps. | Firmware dependent | Supported V2.10 register | Disabled |
 | [Grid code] LVRT enable | `select.select_option` | Allow the inverter to stay connected briefly when grid voltage goes too low. Choose `Disabled` or `Enabled`. | During low-voltage grid events after enabling. | SigenStor / Sigen Hybrid | Disabled |
 | [Grid code] LVRT reactive power compensation factor | `number.set_value` | Set how strongly the inverter helps support voltage when it goes too low. Range is 0 to 10. | LVRT on and grid voltage too low. | SigenStor / Sigen Hybrid | Disabled |
 | [Grid code] LVRT negative-sequence reactive power compensation factor | `number.set_value` | Set how strongly the inverter responds to uneven phase voltages during a low-voltage event. Range is 0 to 10. | LVRT on and grid voltage too low. | SigenStor / Sigen Hybrid | Disabled |
@@ -386,7 +405,7 @@ In automation conditions, **Grid connection status** uses `on_grid`,
 usable reading.
 
 <details>
-<summary>Power flows and electrical measurements · 28</summary>
+<summary>Power flows and electrical measurements · 34</summary>
 
 | Home Assistant entity | What it shows | Unit or state | Model / equipment | Default |
 | --- | --- | --- | --- | --- |
@@ -418,6 +437,27 @@ usable reading.
 | Grid phase A reactive power | How much power is moving back and forth on phase A at the grid connection. | kvar | Hybrid / PV · grid sensor | Disabled |
 | Grid phase B reactive power | How much power is moving back and forth on phase B at the grid connection. | kvar | Hybrid / PV · grid sensor | Disabled |
 | Grid phase C reactive power | How much power is moving back and forth on phase C at the grid connection. | kvar | Hybrid / PV · grid sensor | Disabled |
+| Grid phase A current | Current reported by the grid meter on phase A. | A | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase B current | Current reported by the grid meter on phase B. | A | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase C current | Current reported by the grid meter on phase C. | A | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase A voltage | Voltage reported by the grid meter on phase A. | V | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase B voltage | Voltage reported by the grid meter on phase B. | V | Supported V2.10 register · grid sensor | Disabled |
+| Grid phase C voltage | Voltage reported by the grid meter on phase C. | V | Supported V2.10 register · grid sensor | Disabled |
+
+The V2.10 table marks the six current and voltage readings for Hybrid and PV
+inverters. Its footnote lists SigenStor and Sigen Hybrid. The integration
+checks each register on the connected device. The current sensors show how
+much current flows, not its direction. SigenStor EC 15.0 TP and EC 17.0 TP
+with firmware `V100R001C21SPC117` reported positive current on all three
+phases both while importing and while exporting. Use the grid phase active
+power sensors, which are negative during export, to tell the direction. The
+current readings can also lag the power readings by a few seconds.
+
+The voltage sensors keep the entity IDs used by versions 1.2.2 and 1.2.3,
+which read registers 30286, 30288 and 30290. V2.10 uses 30286 for average
+ESS cell temperature and reserves 30287–30291. Voltage history recorded
+before 2.1.0b1 therefore came from other registers and is not comparable.
+The current sensors read registers 30292–30296 in both cases.
 
 </details>
 
@@ -758,7 +798,7 @@ how the charger responds to a command.
 
 ## Sources
 
-Operating conditions and model families follow [Sigenergy Modbus Protocol V2.9](../Modbus_reference_documentation/Sigenergy%20Modbus%20Protocol%20EN_V2.9.pdf).
+Operating conditions and model families follow the Sigenergy reference documents. [Modbus Protocol V2.9](../Modbus_reference_documentation/Sigenergy%20Modbus%20Protocol%20EN_V2.9.pdf) · [Modbus Protocol V2.10](../Modbus_reference_documentation/Modbus_Protocol_EN_SIGEN_V2.10_20261103_.pdf)
 See Home Assistant’s action guides for
 [switches](https://www.home-assistant.io/integrations/switch/#using-the-actions),
 [dropdowns](https://www.home-assistant.io/integrations/select/#list-of-actions),

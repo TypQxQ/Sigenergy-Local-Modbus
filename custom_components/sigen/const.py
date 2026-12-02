@@ -70,6 +70,9 @@ DEFAULT_MIN_INTEGRATION_TIME = 1  # Minimum integration time in seconds
 # Platforms
 PLATFORMS = ["sensor", "switch", "select", "number", "binary_sensor", "button"]
 
+# Actions
+SERVICE_CLEAR_POWER_LIMIT = "clear_power_limit"
+
 # Device types
 DEVICE_TYPE_NEW_PLANT = "new_plant"
 DEVICE_TYPE_PLANT = "plant"

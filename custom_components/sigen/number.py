@@ -41,6 +41,25 @@ from .sigen_entity import SigenergyEntity # Import the new base class
 _LOGGER = logging.getLogger(__name__)
 
 
+# All-ones U32 marker (scaled by gain 1000) for a power limit with no setpoint.
+POWER_LIMIT_UNSET = 0xFFFFFFFF / 1000
+
+# Power limits that `sigen.clear_power_limit` can return to POWER_LIMIT_UNSET.
+# V2.10 documents the marker for the PCS limits only. The ESS and PV limits
+# read it back on devices with no stored setpoint, and the grid point limits
+# accepted and read back the marker on a SigenStor EC 15.0 TP
+# (V100R001C21SPC117).
+CLEARABLE_POWER_LIMITS = frozenset({
+    "plant_ess_max_charging_limit",
+    "plant_ess_max_discharging_limit",
+    "plant_pv_max_power_limit",
+    "plant_grid_point_maximum_export_limitation",
+    "plant_grid_maximum_import_limitation",
+    "plant_pcs_maximum_export_limitation",
+    "plant_pcs_maximum_import_limitation",
+})
+
+
 def _power_limit_value(value: float | None) -> float | None:
     """Hide the all-ones U32 power-limit marker, keeping raw readback intact.
 
@@ -48,7 +67,7 @@ def _power_limit_value(value: float | None) -> float | None:
     separate availability checks; this marker does not prove unsupported or
     unlimited operation.
     """
-    return None if value == 0xFFFFFFFF / 1000 else value
+    return None if value == POWER_LIMIT_UNSET else value
 
 
 @dataclass(frozen=True)
@@ -482,6 +501,22 @@ PLANT_NUMBERS = [
         entity_category=EntityCategory.CONFIG,
         value_fn=lambda data, _: data["plant"].get("plant_active_power_regulation_gradient", 0),
         set_value_fn=lambda coordinator, _, value: coordinator.async_write_parameter("plant", None, "plant_active_power_regulation_gradient", value),
+        entity_registry_enabled_default=False,
+        mode=NumberMode.BOX,
+    ),
+    SigenergyNumberEntityDescription(
+        key="plant_reactive_power_regulation_gradient",
+        name="Reactive Power Regulation Gradient",
+        icon="mdi:slope-uphill",
+        native_unit_of_measurement="%/s",
+        native_min_value=0,
+        native_max_value=5,
+        native_step=0.001,
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda data, _: data["plant"].get("plant_reactive_power_regulation_gradient"),
+        set_value_fn=lambda coordinator, _, value: coordinator.async_write_parameter(
+            "plant", None, "plant_reactive_power_regulation_gradient", value
+        ),
         entity_registry_enabled_default=False,
         mode=NumberMode.BOX,
     ),
@@ -1017,6 +1052,16 @@ class SigenergyNumber(SigenergyEntity, NumberEntity): # pylint: disable=abstract
                     translation_placeholders={"value": str(value), "maximum": str(maximum)},
                 )
 
+        if self.entity_description.key == "plant_reactive_power_regulation_gradient" and (
+            isinstance(value, bool)
+            or not self.entity_description.native_min_value <= value <= self.entity_description.native_max_value
+        ):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_reactive_power_gradient",
+                translation_placeholders={"value": str(value)},
+            )
+
         # PCC registers 40157/40158 have a disjoint protocol range. HA's
         # ordinary min/max validation cannot reject its forbidden middle.
         # At 0.001 resolution, lower inputs can round to the excluded -1.
@@ -1033,3 +1078,21 @@ class SigenergyNumber(SigenergyEntity, NumberEntity): # pylint: disable=abstract
         identifier = self._device_name
         # Exceptions are handled and logged in coordinator.async_write_parameter
         await self.entity_description.set_value_fn(self.coordinator, identifier, value)
+
+    async def async_clear_power_limit(self) -> None:
+        """Return a stored ESS, PV, grid point or PCS power limit to its unset marker."""
+        key = self.entity_description.key
+        if key not in CLEARABLE_POWER_LIMITS:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="power_limit_not_clearable",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
+        if self.coordinator.data is None or not self.available:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="coordinator_unavailable",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
+        # The same write lifecycle and read-only protection as a set value.
+        await self.coordinator.async_write_parameter("plant", None, key, POWER_LIMIT_UNSET)

@@ -44,8 +44,10 @@ def load_controls():
                                         ('switch.py', 'SigenergySwitch', 'SwitchEntity'),
                                         ('select.py', 'SigenergySelect', 'SelectEntity')]:
         tree = ast.parse((ROOT / filename).read_text(encoding='utf-8'))
-        helpers = [n for n in tree.body if isinstance(n, ast.FunctionDef)
-                   and n.name == '_power_limit_value']
+        helpers = [n for n in tree.body if (isinstance(n, ast.FunctionDef)
+                   and n.name == '_power_limit_value') or (isinstance(n, ast.Assign) and any(
+                       isinstance(t, ast.Name) and t.id in {'POWER_LIMIT_UNSET', 'CLEARABLE_POWER_LIMITS'}
+                       for t in n.targets))]
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == classname)
         cls.body = [n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name != '__init__']
         scope[parent] = type(parent, (), {})
@@ -59,7 +61,9 @@ def description(filename, key, scope):
         kw.arg == 'key' and isinstance(kw.value, ast.Constant) and kw.value.value == key for kw in n.keywords))
     attrs = {'key': key, 'available_fn': lambda *args: True}
     for kw in node.keywords:
-        if kw.arg in {'register_support_keys', 'value_fn', 'set_value_fn', 'is_on_fn', 'current_option_fn', 'available_fn'}:
+        if kw.arg in {'register_support_keys', 'value_fn', 'set_value_fn', 'is_on_fn',
+                      'current_option_fn', 'available_fn', 'turn_on_fn', 'turn_off_fn',
+                      'native_min_value', 'native_max_value', 'native_step'}:
             attrs[kw.arg] = eval(compile(ast.Expression(kw.value), filename, 'eval'), scope)
     return SimpleNamespace(**attrs)
 
@@ -96,6 +100,46 @@ class TestMissingControlReadings(unittest.IsolatedAsyncioTestCase):
         await e.async_set_native_value(5)
         e.entity_description.set_value_fn.assert_awaited_once()
 
+    async def test_clear_power_limit_writes_unset_marker_and_shows_no_value(self):
+        unset = 0xFFFFFFFF / 1000
+        clearable = {'plant_ess_max_charging_limit', 'plant_ess_max_discharging_limit',
+                     'plant_pv_max_power_limit', 'plant_grid_point_maximum_export_limitation',
+                     'plant_grid_maximum_import_limitation', 'plant_pcs_maximum_export_limitation',
+                     'plant_pcs_maximum_import_limitation'}
+        self.assertEqual(clearable, self.scope['CLEARABLE_POWER_LIMITS'])
+        self.assertEqual(unset, self.scope['POWER_LIMIT_UNSET'])
+        for key in sorted(clearable):
+            with self.subTest(key=key):
+                e = self.entity('number', key, {key: 20.0})
+                e.coordinator.async_write_parameter = AsyncMock()
+                self.assertEqual(20.0, e.native_value)
+
+                await e.async_clear_power_limit()
+
+                e.coordinator.async_write_parameter.assert_awaited_once_with('plant', None, key, unset)
+                e.coordinator.data['plant'][key] = unset
+                self.assertTrue(e.available)
+                self.assertIsNone(e.native_value)
+
+    async def test_clear_power_limit_rejects_other_numbers_and_missing_readings(self):
+        for key in ('plant_active_power_fixed_target',
+                    'plant_reactive_power_regulation_gradient'):
+            with self.subTest(key=key):
+                e = self.entity('number', key, {key: 1.0})
+                e.coordinator.async_write_parameter = AsyncMock()
+                with self.assertRaises(ControlError) as raised:
+                    await e.async_clear_power_limit()
+                self.assertEqual('power_limit_not_clearable', raised.exception.metadata['translation_key'])
+                e.coordinator.async_write_parameter.assert_not_awaited()
+
+        key = 'plant_pv_max_power_limit'
+        e = self.entity('number', key, {key: None})
+        e.coordinator.async_write_parameter = AsyncMock()
+        with self.assertRaises(ControlError) as raised:
+            await e.async_clear_power_limit()
+        self.assertEqual('coordinator_unavailable', raised.exception.metadata['translation_key'])
+        e.coordinator.async_write_parameter.assert_not_awaited()
+
     async def test_failed_ems_switch_does_not_report_off_or_accept_writes(self):
         e = self.entity('switch', 'plant_remote_ems_enable', {'plant_remote_ems_enable': None})
         self.assertIsNone(e.is_on)
@@ -109,6 +153,49 @@ class TestMissingControlReadings(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(e.is_on)
         e.coordinator.data['plant']['plant_remote_ems_enable'] = 1
         self.assertTrue(e.is_on)
+
+    async def test_v210_global_limit_switch_preserves_unknown_and_sends_binary_commands(self):
+        key = 'plant_remote_ems_power_limit_global_enable'
+        e = self.entity('switch', key, {})
+        e.coordinator.async_write_parameter = AsyncMock()
+        self.assertFalse(e.available)
+        self.assertIsNone(e.is_on)
+        with self.assertRaises(ControlError):
+            await e.async_turn_on()
+        e.coordinator.async_write_parameter.assert_not_awaited()
+        for value, expected in ((0, False), (1, True), (2, None), (0xFFFF, None)):
+            with self.subTest(value=value):
+                e.coordinator.data['plant'][key] = value
+                self.assertIs(e.is_on, expected)
+        e.coordinator.data['plant'][key] = 0
+        await e.async_turn_on()
+        e.coordinator.async_write_parameter.assert_awaited_once_with('plant', None, key, 1)
+        e.coordinator.async_write_parameter.reset_mock()
+        e.coordinator.data['plant'][key] = 1
+        await e.async_turn_off()
+        e.coordinator.async_write_parameter.assert_awaited_once_with('plant', None, key, 0)
+
+    async def test_v210_reactive_gradient_validates_provisional_range(self):
+        key = 'plant_reactive_power_regulation_gradient'
+        e = self.entity('number', key, {key: 0})
+        e.coordinator.async_write_parameter = AsyncMock()
+        self.assertEqual(0, e.native_value)
+        self.assertEqual(0.001, e.entity_description.native_step)
+        for value in (True, -0.001, 5.001, float('nan'), float('inf')):
+            with self.subTest(value=value):
+                with self.assertRaises(ControlError) as error:
+                    await e.async_set_native_value(value)
+                self.assertEqual('invalid_reactive_power_gradient',
+                                 error.exception.metadata['translation_key'])
+        e.coordinator.async_write_parameter.assert_not_awaited()
+        for value in (0, 0.001, 1.234, 5):
+            with self.subTest(value=value):
+                await e.async_set_native_value(value)
+                e.coordinator.async_write_parameter.assert_awaited_once_with('plant', None, key, value)
+                e.coordinator.async_write_parameter.reset_mock()
+        e.coordinator.data['plant'][key] = None
+        self.assertFalse(e.available)
+        self.assertIsNone(e.native_value)
 
     async def test_select_missing_value_does_not_report_its_default_option(self):
         e = self.entity('select', 'plant_ess_preheating_mode', {'plant_ess_preheating_mode': None})

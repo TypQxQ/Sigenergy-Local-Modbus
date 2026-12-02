@@ -533,6 +533,38 @@ class TestHubDiscoveryCache(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("identity_changed", warm._plant._group.cache_status)
         self.assertIsNone(warm._plant.is_supported("plant_ess_preheating_enable"))
 
+    async def test_v210_grid_measurement_rediscovered_after_firmware_change(self):
+        key = "plant_grid_sensor_phase_a_current"
+        self.plant_unit.fail_read(30292, IllegalDataAddressError(2), register_type="input")
+        await self.hub.async_initialize(self.cache())
+        await self.hub.async_read_inverter_data("Inverter")
+        group = self.hub._plant._group
+        for _ in range(4):
+            group.prioritize_discovery({key})
+            await group.async_discover_one()
+            if group.is_supported(key) is not None:
+                break
+        self.assertIs(group.is_supported(key), False)
+
+        self.plant_unit.fail_read(30292, None, register_type="input")
+        self.plant_unit.load_raw({"input": {30292: 0, 30293: 1882}})
+        version = self.hub._inverters["Inverter"].running_info.declared_fields[
+            "inverter_machine_firmware_version"
+        ]
+        self.inv_unit.load_raw({"input": {
+            version.address + i: word for i, word in enumerate(version.encode("new-firmware"))
+        }})
+        before = dict(self.plant_unit.holding)
+
+        await self.hub.async_read_inverter_data("Inverter")
+        self.assertIsNone(group.is_supported(key))
+        group.prioritize_discovery({key})
+        await group.async_discover_one()
+
+        self.assertIs(group.is_supported(key), True)
+        self.assertAlmostEqual(18.82, (await self.hub.async_read_plant_data())[key])
+        self.assertEqual(before, self.plant_unit.holding)
+
     async def test_failed_identity_rebuild_invalidates_all_groups_and_retries_before_poll(self):
         await self.hub.async_initialize(self.cache())
         endpoint = ("test", 502)

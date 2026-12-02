@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Suurin käytettävissä oleva purkuteho"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Verkon vaiheen A virta"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Verkon vaiheen B virta"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Verkon vaiheen C virta"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Verkon vaiheen A jännite"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Verkon vaiheen B jännite"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Verkon vaiheen C jännite"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Verkon vaiheen A pätöteho"
       },
@@ -1652,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Verkkokoodi] pätötehon säätögradientti"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Loistehon säätögradientti"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Verkkokoodi] LVRT-loistehon kompensointikerroin"
       },
@@ -1764,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "EMS-etäohjaus (Home Assistantin ohjaama)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Käytä ESS- ja PV-rajoja kaikissa EMS-tiloissa"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Vaihekohtainen riippumaton tehonsäätö"
       },
@@ -1822,11 +1846,17 @@
     "invalid_ac_charger_current": {
       "message": "Latausvirraksi ei voi asettaa {value} A. Käytä arvoa 6–{maximum} A."
     },
+    "invalid_reactive_power_gradient": {
+      "message": "Loistehon säätögradientiksi ei voi asettaa arvoa {value} %/s. Käytä arvoa väliltä 0–5 %/s."
+    },
     "invalid_pcc_power_factor": {
       "message": "PCC-tehokerrointa ei voi asettaa arvoon {value}. Käytä arvoa -0.999–-0.8 tai 0.8–1."
     },
     "coordinator_unavailable": {
       "message": "Kohdetta {entity_id} ei voi ohjata: laitteen tiedot eivät ole saatavilla."
+    },
+    "power_limit_not_clearable": {
+      "message": "Kohteen {entity_id} rajaa ei voi poistaa. Vain ESS:n, aurinkosähkön, sähköverkon ja PCS:n tehorajat voi poistaa."
     }
   },
   "services": {
@@ -1859,6 +1889,10 @@
           "description": "Asetettava tehorajan arvo."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Poista tehoraja",
+      "description": "Poistaa tallennetun ESS:n lataustehon, ESS:n purkutehon, aurinkosähkötehon, verkosta oton, verkkoon syötön tai PCS:n tehon rajan, jolloin rajaa ei ole asetettu."
     }
   }
 }

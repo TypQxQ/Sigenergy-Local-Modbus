@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Maximaal beschikbaar ontlaadvermogen"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Stroom netfase A"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Stroom netfase B"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Stroom netfase C"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Spanning netfase A"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Spanning netfase B"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Spanning netfase C"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Actief vermogen netfase A"
       },
@@ -1652,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Netcode] regelgradiënt voor actief vermogen"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Regelgradiënt voor reactief vermogen"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Netcode] LVRT-compensatiefactor voor reactief vermogen"
       },
@@ -1764,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "EMS-besturing op afstand (via Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "ESS- en PV-limieten toepassen in alle EMS-modi"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Onafhankelijke vermogensregeling per fase"
       },
@@ -1822,11 +1846,17 @@
     "invalid_ac_charger_current": {
       "message": "De laadstroom kan niet worden ingesteld op {value} A. Gebruik een waarde tussen 6 en {maximum} A."
     },
+    "invalid_reactive_power_gradient": {
+      "message": "De regelgradiënt voor reactief vermogen kan niet worden ingesteld op {value} %/s. Gebruik een waarde tussen 0 en 5 %/s."
+    },
     "invalid_pcc_power_factor": {
       "message": "De PCC-arbeidsfactor kan niet worden ingesteld op {value}. Gebruik -0.999 tot -0.8 of 0.8 tot 1."
     },
     "coordinator_unavailable": {
       "message": "Kan {entity_id} niet bedienen: apparaatgegevens zijn niet beschikbaar."
+    },
+    "power_limit_not_clearable": {
+      "message": "Kan {entity_id} niet wissen. Alleen de vermogenslimieten voor ESS, PV, net en PCS kunnen worden gewist."
     }
   },
   "services": {
@@ -1859,6 +1889,10 @@
           "description": "De waarde van de vermogenslimiet die moet worden ingesteld."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Vermogenslimiet wissen",
+      "description": "Verwijdert de opgeslagen limiet voor ESS-laadvermogen, ESS-ontlaadvermogen, PV-vermogen, netafname, netteruglevering of PCS-vermogen, zodat er geen limiet is ingesteld."
     }
   }
 }

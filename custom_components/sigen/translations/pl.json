@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Maksymalna dostępna moc rozładowania"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Prąd fazy A sieci"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Prąd fazy B sieci"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Prąd fazy C sieci"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Napięcie fazy A sieci"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Napięcie fazy B sieci"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Napięcie fazy C sieci"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Moc czynna fazy A sieci"
       },
@@ -1652,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Kodeks sieci] gradient regulacji mocy czynnej"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Gradient regulacji mocy biernej"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Kodeks sieci] współczynnik kompensacji mocy biernej LVRT"
       },
@@ -1764,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "Zdalne sterowanie EMS (przez Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Stosuj limity ESS i PV we wszystkich trybach EMS"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Niezależne sterowanie mocą faz"
       },
@@ -1822,11 +1846,17 @@
     "invalid_ac_charger_current": {
       "message": "Nie można ustawić prądu ładowania na {value} A. Użyj wartości od 6 do {maximum} A."
     },
+    "invalid_reactive_power_gradient": {
+      "message": "Nie można ustawić gradientu mocy biernej na {value} %/s. Użyj wartości od 0 do 5 %/s."
+    },
     "invalid_pcc_power_factor": {
       "message": "Nie można ustawić współczynnika mocy PCC na {value}. Użyj wartości od -0.999 do -0.8 lub od 0.8 do 1."
     },
     "coordinator_unavailable": {
       "message": "Nie można sterować {entity_id}: dane urządzenia są niedostępne."
+    },
+    "power_limit_not_clearable": {
+      "message": "Nie można wyczyścić {entity_id}. Wyczyścić można tylko limity mocy ESS, PV, sieci i PCS."
     }
   },
   "services": {
@@ -1859,6 +1889,10 @@
           "description": "Wartość limitu mocy do ustawienia."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Wyczyść limit mocy",
+      "description": "Usuwa zapisany limit mocy ładowania ESS, rozładowania ESS, PV, poboru z sieci, oddawania do sieci lub PCS, tak aby żaden limit nie był ustawiony."
     }
   }
 }

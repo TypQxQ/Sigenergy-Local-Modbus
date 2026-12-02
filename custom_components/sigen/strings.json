@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Available maximum discharging power"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Grid phase A current"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Grid phase B current"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Grid phase C current"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Grid phase A voltage"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Grid phase B voltage"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Grid phase C voltage"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Grid phase A active power"
       },
@@ -1652,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Grid code] active power regulation gradient"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Reactive power regulation gradient"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Grid code] LVRT reactive power compensation factor"
       },
@@ -1764,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "Remote EMS (controlled by Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Apply ESS and PV limits in all EMS modes"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Independent phase power control"
       },
@@ -1840,11 +1864,17 @@
     "invalid_ac_charger_current": {
       "message": "Cannot set charger current to {value} A. Use a value between 6 and {maximum} A."
     },
+    "invalid_reactive_power_gradient": {
+      "message": "Cannot set reactive power regulation gradient to {value} %/s. Use a value between 0 and 5 %/s."
+    },
     "invalid_pcc_power_factor": {
       "message": "Cannot set PCC power factor to {value}. Use -0.999 to -0.8, or 0.8 to 1."
     },
     "coordinator_unavailable": {
       "message": "Cannot control {entity_id}: device data is unavailable."
+    },
+    "power_limit_not_clearable": {
+      "message": "Cannot clear {entity_id}. Only the ESS, PV, grid and PCS power limits can be cleared."
     }
   },
   "services": {
@@ -1877,6 +1907,10 @@
           "description": "The power limit value to set."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Clear power limit",
+      "description": "Remove the stored ESS charging, ESS discharging, PV, grid import, grid export or PCS power limit so that no limit is set."
     }
   }
 }

@@ -760,6 +760,24 @@
       "plant_ess_available_max_discharging_power": {
         "name": "Potencia máxima disponible de descarga"
       },
+      "plant_grid_sensor_phase_a_current": {
+        "name": "Corriente de la fase A de red"
+      },
+      "plant_grid_sensor_phase_b_current": {
+        "name": "Corriente de la fase B de red"
+      },
+      "plant_grid_sensor_phase_c_current": {
+        "name": "Corriente de la fase C de red"
+      },
+      "plant_grid_sensor_phase_a_voltage": {
+        "name": "Tensión de la fase A de red"
+      },
+      "plant_grid_sensor_phase_b_voltage": {
+        "name": "Tensión de la fase B de red"
+      },
+      "plant_grid_sensor_phase_c_voltage": {
+        "name": "Tensión de la fase C de red"
+      },
       "plant_grid_sensor_phase_a_active_power": {
         "name": "Potencia activa fase de red A"
       },
@@ -1652,6 +1670,9 @@
       "plant_active_power_regulation_gradient": {
         "name": "[Código de red] gradiente de regulación de potencia activa"
       },
+      "plant_reactive_power_regulation_gradient": {
+        "name": "Gradiente de regulación de potencia reactiva"
+      },
       "plant_lvrt_reactive_power_comp_factor": {
         "name": "[Código de red] factor de compensación de potencia reactiva LVRT"
       },
@@ -1764,6 +1785,9 @@
       "plant_remote_ems_enable": {
         "name": "Control EMS remoto (mediante Home Assistant)"
       },
+      "plant_remote_ems_power_limit_global_enable": {
+        "name": "Aplicar los límites de ESS y FV en todos los modos EMS"
+      },
       "plant_independent_phase_power_control_enable": {
         "name": "Control independiente de potencia por fase"
       },
@@ -1822,11 +1846,17 @@
     "invalid_ac_charger_current": {
       "message": "No se puede ajustar la corriente de carga a {value} A. Usa un valor entre 6 y {maximum} A."
     },
+    "invalid_reactive_power_gradient": {
+      "message": "No se puede ajustar el gradiente de potencia reactiva a {value} %/s. Usa un valor entre 0 y 5 %/s."
+    },
     "invalid_pcc_power_factor": {
       "message": "No se puede establecer el factor de potencia PCC en {value}. Utilice un valor de -0.999 a -0.8 o de 0.8 a 1."
     },
     "coordinator_unavailable": {
       "message": "No se puede controlar {entity_id}: los datos del dispositivo no están disponibles."
+    },
+    "power_limit_not_clearable": {
+      "message": "No se puede borrar {entity_id}. Solo se pueden borrar los límites de potencia del ESS, FV, de la red y del PCS."
     }
   },
   "services": {
@@ -1859,6 +1889,10 @@
           "description": "El valor del límite de potencia que se va a establecer."
         }
       }
+    },
+    "clear_power_limit": {
+      "name": "Borrar el límite de potencia",
+      "description": "Elimina el límite almacenado de potencia de carga del ESS, de descarga del ESS, FV, de importación o exportación de red o del PCS para que no quede ningún límite establecido."
     }
   }
 }
