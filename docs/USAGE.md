@@ -66,6 +66,16 @@ supersede the earlier blanket statement in that thread that SigenMate could not
 connect. Confirm the exact model, full firmware string, Modbus setting and
 applicable protocol when reporting compatibility. Start with read-only mode.
 
+**After a firmware update** the integration notices the new inverter firmware
+version and checks every register again. A new integration version with
+changed register definitions does the same on the next start. Entity IDs,
+history and hidden or disabled choices are kept, and the check sends no
+commands. On a wired SigenStor polled every 5 seconds, newly supported grid
+sensors had values after 5–10 seconds and the full check took about 25
+seconds. A slow or Wi-Fi connection can stretch the full check to several
+minutes, because the integration waits longer between checks when answers
+are slow. Sensors that are already supported keep updating meanwhile.
+
 ## Home Assistant Energy Dashboard
 
 See the [Energy Dashboard setup guide](ENERGY_DASHBOARD.md) for plant and

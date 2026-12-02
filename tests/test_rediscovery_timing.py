@@ -144,6 +144,9 @@ class TestRediscoveryTiming(unittest.IsolatedAsyncioTestCase):
     # Measured 2026-12-02 with DEV-like rejections at 5 s polling:
     #   fast link: grid sensors by poll 2, discovery done by poll 12-13;
     #   slow link: grid sensors by poll 13-26, discovery done by poll 142-150.
+    # On DEV (SigenStor EC 15.0 TP, SPC117, wired) the real cache edits gave:
+    #   firmware change: grid sensors after 10.2 s (poll 3), done after ~24 s;
+    #   definitions change: grid sensors after 5.2 s (poll 2), done after ~18 s.
     # The bounds leave room for small changes and catch large regressions. The
     # slow-link tests stop once the grid sensors are back to keep the suite fast.
 
