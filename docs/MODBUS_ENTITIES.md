@@ -466,7 +466,9 @@ inverters. Its footnote lists SigenStor and Sigen Hybrid. The integration
 checks each register on the connected device. The current sensors show how
 much current flows, not its direction. SigenStor EC 15.0 TP and EC 17.0 TP
 with firmware `V100R001C21SPC117` reported positive current on all three
-phases both while importing and while exporting. Use the grid phase active
+phases both while importing and while exporting. A single-phase SigenStor
+EC 10.0 SP with `V100R001C22SPC117` also reported positive current while
+exporting. Use the grid phase active
 power sensors, which are negative during export, to tell the direction. The
 current readings can also lag the power readings by a few seconds.
 
