@@ -197,7 +197,7 @@ power flows. If Home Assistant shows
 
 | Home Assistant entity | Action | What it changes | When it applies | Model / equipment | Default |
 | --- | --- | --- | --- | --- | --- |
-| Apply ESS and PV limits in all EMS modes | `switch.turn_on` / `switch.turn_off` | Apply the three stored ESS and PV maximum power limits in every EMS mode. | V2.10 specifies that when this switch is off, the three limits can still apply in Remote EMS mode. A SigenStor EC 15.0 TP with firmware `V100R001C21SPC117` followed the ESS charging and discharging limits in Remote EMS command modes with this switch off. In Sigen AI mode the same SigenStor ignored a 0.5 kW ESS discharging limit while this switch was off, and held discharging at 0.5 kW within about 5 seconds of turning it on. Confirm this behavior on your firmware. | Supported V2.10 register | Disabled |
+| Apply ESS and PV limits in all EMS modes | `switch.turn_on` / `switch.turn_off` | Apply the three stored ESS and PV maximum power limits in every EMS mode. | V2.10 specifies that when this switch is off, the three limits can still apply in Remote EMS mode. A SigenStor EC 15.0 TP with firmware `V100R001C21SPC117` followed the ESS charging and discharging limits in Remote EMS command modes with this switch off. In Sigen AI mode the same SigenStor ignored a 0.5 kW ESS discharging limit while this switch was off, and held discharging at 0.5 kW within about 5 seconds of turning it on. A SigenStor EC 10.0 SP with firmware `V100R001C22SPC117` [followed its ESS charging limit again](https://github.com/TypQxQ/Sigenergy-Local-Modbus/discussions/538#discussioncomment-20071845) once this switch was on, as it had on SPC116. Confirm this behavior on your firmware. | Supported V2.10 register | Disabled |
 | ESS maximum charging power limit | `number.set_value` | Set how fast the battery is allowed to charge. Home Assistant offers 0 to 100 kW, up to the battery's rated charging power. | Firmware dependent | ESS | Disabled |
 | ESS maximum discharging power limit | `number.set_value` | Set how fast the battery is allowed to supply power. Home Assistant offers 0 to 100 kW, up to the battery's rated discharging power. | Firmware dependent | ESS | Disabled |
 | PV maximum power limit | `number.set_value` | Set the maximum power the system can take from the solar panels. Range in Home Assistant is 0 to 100 kW. | Firmware dependent | Hybrid | Disabled |
@@ -466,7 +466,9 @@ inverters. Its footnote lists SigenStor and Sigen Hybrid. The integration
 checks each register on the connected device. The current sensors show how
 much current flows, not its direction. SigenStor EC 15.0 TP and EC 17.0 TP
 with firmware `V100R001C21SPC117` reported positive current on all three
-phases both while importing and while exporting. Use the grid phase active
+phases both while importing and while exporting. A single-phase SigenStor
+EC 10.0 SP with `V100R001C22SPC117` also reported positive current while
+exporting. Use the grid phase active
 power sensors, which are negative during export, to tell the direction. The
 current readings can also lag the power readings by a few seconds.
 
