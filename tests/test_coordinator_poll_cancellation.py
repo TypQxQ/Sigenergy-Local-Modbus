@@ -86,6 +86,10 @@ def _make_coordinator(*, ac_only: bool = False, timeout: float = 60,
     hub = SimpleNamespace(
         begin_poll_update=lambda: None,
         finish_poll_update=lambda: None,
+        # Record whether every child read had finished before saved reads go.
+        reset_poll_progress=Mock(side_effect=lambda: events.append(
+            ("reset", all(task.done() for task in child_tasks))
+        )),
         inverter_connections={} if ac_only else {
             "inverter 1": {"has_dc_charger": True}, "inverter 2": {},
         },
@@ -123,6 +127,10 @@ class TestCoordinatorPollCancellation(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(asyncio.CancelledError):
                     await poll
 
+            self.assertEqual(
+                [] if timeout else [True],
+                [done for event, done in events if event == "reset"],
+            )
             self.assertTrue(
                 all(task.done() for task in children),
                 "a sibling read outlived its cancelled coordinator poll",
@@ -169,6 +177,50 @@ class TestCoordinatorPollCancellation(unittest.IsolatedAsyncioTestCase):
         finally:
             release.set()
             await asyncio.gather(*children, return_exceptions=True)
+
+    async def test_completed_and_failed_reads_keep_saved_progress(self):
+        for failing in (False, True):
+            with self.subTest(failing=failing):
+                coordinator, _children, _started, release, _events = _make_coordinator(poll_phase=True)
+                release.set()
+                if failing:
+                    async def fail(_name):
+                        raise _ModbusError("no reply")
+
+                    coordinator.hub.async_read_inverter_data = fail
+                await coordinator.poll()
+                coordinator.hub.reset_poll_progress.assert_not_called()
+
+    async def test_caller_cancellation_during_cleanup_discards_saved_reads(self):
+        # The first cancel is either our own deadline or the caller itself.
+        for deadline in (True, False):
+            with self.subTest(deadline=deadline):
+                coordinator, children, started, release, events = _make_coordinator(
+                    timeout=0.05 if deadline else 60, poll_phase=True,
+                )
+                read_device = coordinator.hub.async_read_inverter_data
+                poll = None
+
+                async def read_inverter(name):
+                    try:
+                        return await read_device(name)
+                    finally:
+                        # The second inverter is stopped by the coordinator's cleanup.
+                        if name == "inverter 2":
+                            poll.cancel()
+
+                coordinator.hub.async_read_inverter_data = read_inverter
+                poll = asyncio.create_task(coordinator.poll())
+                try:
+                    await asyncio.wait_for(started.wait(), timeout=1)
+                    if not deadline:
+                        poll.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await poll
+                    self.assertEqual([True], [done for event, done in events if event == "reset"])
+                finally:
+                    release.set()
+                    await asyncio.gather(poll, *children, return_exceptions=True)
 
     async def test_late_poll_timeout_without_readings_still_fails(self):
         coordinator, children, _started, release, _events = _make_coordinator(

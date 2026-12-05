@@ -349,6 +349,10 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                 if device_tasks:
                     await asyncio.gather(*device_tasks, return_exceptions=True)
             finally:
+                # A refresh abandoned by its caller must not supply words to a
+                # later one. Our own deadline and read failures keep progress.
+                if (refresh := asyncio.current_task()) and refresh.cancelling():
+                    self.hub.reset_poll_progress()
                 if status in {"success", "partial"}:
                     self.hub.finish_poll_update()
                 for device in devices_at_deadline:
