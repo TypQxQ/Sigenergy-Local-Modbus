@@ -17,6 +17,7 @@ SOURCE_PATH = (
     / "sigen"
     / "sensor.py"
 )
+STATIC_SENSOR_PATH = SOURCE_PATH.with_name("static_sensor.py")
 
 
 def _source_tree() -> ast.Module:
@@ -30,15 +31,35 @@ def _assigned_string_set(tree: ast.Module, name: str) -> set[str]:
         if isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
     )
-    call = assignment.value
-    assert isinstance(call, ast.Call)
-    values = call.args[0]
-    assert isinstance(values, ast.Set)
-    return {
-        element.value
-        for element in values.elts
-        if isinstance(element, ast.Constant) and isinstance(element.value, str)
-    }
+    module = ast.fix_missing_locations(ast.Module(body=[assignment], type_ignores=[]))
+    namespace: dict[str, object] = {}
+    exec(compile(module, SOURCE_PATH, "exec"), namespace)
+    values = namespace[name]
+    assert all(isinstance(value, str) for value in values)
+    return set(values)
+
+
+def _static_energy_state_classes() -> dict[str, str]:
+    """Return the state class of every energy sensor read from registers."""
+    tree = ast.parse(STATIC_SENSOR_PATH.read_text(encoding="utf-8"))
+    state_classes: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "SigenergySensorEntityDescription"
+        ):
+            continue
+        keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+        device_class = keywords.get("device_class")
+        state_class = keywords.get("state_class")
+        if (
+            isinstance(device_class, ast.Attribute)
+            and device_class.attr == "ENERGY"
+            and isinstance(state_class, ast.Attribute)
+        ):
+            state_classes[keywords["key"].value] = state_class.attr
+    return state_classes
 
 
 def _guard_for(key: str, *, last: Decimal | None, near_reset: bool):
@@ -94,6 +115,30 @@ class TestEnergyZeroGuard(unittest.TestCase):
         self.assertNotIn(
             "dc_charger_total_charging_capacity",
             _assigned_string_set(tree, "_PROTECTED_DAILY_ENERGY_KEYS"),
+        )
+
+    def test_lifetime_counters_are_total_increasing_and_protected(self) -> None:
+        """A meter replacement is a reset; a transient zero is not (#549, #414)."""
+        state_classes = _static_energy_state_classes()
+        lifetime = _assigned_string_set(_source_tree(), "_PROTECTED_LIFETIME_ENERGY_KEYS")
+
+        for key in (
+            "plant_accumulated_pv_energy",
+            "plant_accumulated_battery_charge_energy",
+            "plant_accumulated_battery_discharge_energy",
+            "plant_accumulated_grid_import_energy",
+            "plant_accumulated_grid_export_energy",
+            "plant_smart_load_24_total_consumption",
+            "inverter_accumulated_pv_energy",
+        ):
+            self.assertEqual("TOTAL_INCREASING", state_classes[key], key)
+        self.assertEqual(
+            {
+                key
+                for key, state_class in state_classes.items()
+                if state_class == "TOTAL_INCREASING" and "daily" not in key
+            },
+            lifetime,
         )
 
     def test_lifetime_zero_after_positive_is_suppressed(self) -> None:

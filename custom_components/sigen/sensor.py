@@ -66,8 +66,28 @@ _PROTECTED_DAILY_ENERGY_KEYS = frozenset({
 # Lifetime energy sensor keys where zero is never a legitimate reset after a
 # positive reading has been observed. Keep these separate from daily counters:
 # daily counters may reset around midnight, while lifetime counters must not.
+# These sensors use the total_increasing state class, so a transient zero
+# followed by the previous value would add the whole count to the statistics.
 _PROTECTED_LIFETIME_ENERGY_KEYS = frozenset({
+    "plant_accumulated_pv_energy",
+    "plant_accumulated_consumed_energy",
+    *(f"plant_smart_load_{index}_total_consumption" for index in range(1, 25)),
+    "plant_total_generation_of_third_party_inverter",
+    "plant_accumulated_battery_charge_energy",
+    "plant_accumulated_battery_discharge_energy",
+    "plant_total_charged_energy_of_the_evdc",
+    "plant_total_discharged_energy_of_the_evdc",
+    "plant_accumulated_grid_import_energy",
+    "plant_accumulated_grid_export_energy",
+    "plant_total_energy_output_of_oil_fueled_generator",
+    "plant_total_charged_energy_of_the_evac",
+    "plant_total_generation_of_self_pv",
+    "inverter_accumulated_pv_energy",
+    "inverter_ess_accumulated_charge_energy",
+    "inverter_ess_accumulated_discharge_energy",
+    "ac_charger_total_energy_consumed",
     "dc_charger_total_charging_capacity",
+    "dc_charger_total_discharging_capacity",
 })
 
 # Legitimate midnight resets are allowed within ±20 minutes of 00:00.
