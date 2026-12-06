@@ -39,6 +39,16 @@ def _assigned_string_set(tree: ast.Module, name: str) -> set[str]:
     return set(values)
 
 
+def _assigned_float(tree: ast.Module, name: str) -> float:
+    assignment = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
+    )
+    return float(ast.literal_eval(assignment.value))
+
+
 def _static_energy_state_classes() -> dict[str, str]:
     """Return the state class of every energy sensor read from registers."""
     tree = ast.parse(STATIC_SENSOR_PATH.read_text(encoding="utf-8"))
@@ -62,7 +72,9 @@ def _static_energy_state_classes() -> dict[str, str]:
     return state_classes
 
 
-def _guard_for(key: str, *, last: Decimal | None, near_reset: bool):
+def _guard_for(
+    key: str, *, last: Decimal | None, near_reset: bool, clock: list[float] | None = None
+):
     """Load the guard in isolation so these tests do not require Home Assistant."""
     tree = _source_tree()
     sensor_class = next(
@@ -89,6 +101,10 @@ def _guard_for(key: str, *, last: Decimal | None, near_reset: bool):
             tree, "_PROTECTED_LIFETIME_ENERGY_KEYS"
         ),
         "dt_util": SimpleNamespace(now=lambda: datetime(2026, 9, 3, 12, 0)),
+        "monotonic": lambda: (clock or [0.0])[0],
+        "_LIFETIME_ZERO_CONFIRM_SECONDS": _assigned_float(
+            tree, "_LIFETIME_ZERO_CONFIRM_SECONDS"
+        ),
     }
     exec(compile(module, SOURCE_PATH, "exec"), namespace)
 
@@ -98,6 +114,7 @@ def _guard_for(key: str, *, last: Decimal | None, near_reset: bool):
         _last_valid_daily_energy_value=last,
         _last_valid_daily_energy_date=datetime(2026, 9, 3).date(),
         _is_near_daily_reset=lambda: near_reset,
+        _lifetime_zero_since=None,
     )
     return MethodType(namespace["_apply_energy_zero_guard"], sensor), sensor
 
@@ -150,6 +167,40 @@ class TestEnergyZeroGuard(unittest.TestCase):
 
         self.assertIsNone(guard(0))
         self.assertEqual(Decimal("121.56"), sensor._last_valid_daily_energy_value)
+
+    def test_startup_lifetime_zero_is_held_until_confirmed(self) -> None:
+        """A zero right after a restart is not a meter reset yet (#550 review)."""
+        clock = [1000.0]
+        guard, sensor = _guard_for(
+            "plant_accumulated_pv_energy", last=None, near_reset=False, clock=clock
+        )
+
+        self.assertIsNone(guard(0))
+        clock[0] += 299.0
+        self.assertIsNone(guard(0))
+        clock[0] += 1.0
+        self.assertEqual(0, guard(0))
+        clock[0] += 30.0
+        self.assertEqual(0, guard(0))
+        self.assertIsNone(sensor._last_valid_daily_energy_value)
+
+    def test_startup_zero_then_old_total_never_publishes_zero(self) -> None:
+        clock = [1000.0]
+        guard, sensor = _guard_for(
+            "plant_accumulated_grid_import_energy", last=None, near_reset=False, clock=clock
+        )
+
+        self.assertIsNone(guard(0))
+        clock[0] += 60.0
+        self.assertEqual(Decimal("4210.5"), guard(Decimal("4210.5")))
+        self.assertIsNone(sensor._lifetime_zero_since)
+        clock[0] += 600.0
+        self.assertIsNone(guard(0))
+
+    def test_daily_zero_is_not_held_after_startup(self) -> None:
+        guard, _ = _guard_for("plant_daily_pv_energy", last=None, near_reset=False)
+
+        self.assertEqual(0, guard(0))
 
     def test_lifetime_zero_is_suppressed_near_midnight(self) -> None:
         guard, _ = _guard_for(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 import logging
 from datetime import date, timedelta
+from time import monotonic
 from typing import Any, Optional, cast
 from decimal import Decimal, InvalidOperation
 
@@ -92,6 +93,12 @@ _PROTECTED_LIFETIME_ENERGY_KEYS = frozenset({
 
 # Legitimate midnight resets are allowed within ±20 minutes of 00:00.
 _DAILY_RESET_WINDOW = timedelta(minutes=20)
+
+# Until a lifetime counter has shown a positive value since startup, a zero is
+# published only after it has persisted this long. Recorder statistics already
+# hold the previous total, so a brief zero after a restart would otherwise be
+# counted as a meter reset and the whole total counted again when it returns.
+_LIFETIME_ZERO_CONFIRM_SECONDS = 300.0
 
 
 async def async_setup_entry(
@@ -250,6 +257,7 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         )
         self._last_valid_daily_energy_value: Decimal | None = None
         self._last_valid_daily_energy_date: date | None = None
+        self._lifetime_zero_since: float | None = None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -277,7 +285,8 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         """Suppress transient zero drops for protected energy sensors.
 
         Daily counters may legitimately reset around midnight. Lifetime counters
-        never legitimately reset after a positive value has been observed.
+        never legitimately reset after a positive value has been observed, and
+        before that a zero is published only once it has persisted.
         """
         key = self.entity_description.key
         is_daily = key in _PROTECTED_DAILY_ENERGY_KEYS
@@ -308,7 +317,18 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
                     last,
                 )
                 return None
+            if is_lifetime:
+                now = monotonic()
+                if self._lifetime_zero_since is None:
+                    self._lifetime_zero_since = now
+                if now - self._lifetime_zero_since < _LIFETIME_ZERO_CONFIRM_SECONDS:
+                    _LOGGER.debug(
+                        "[%s] Holding unconfirmed zero after startup", self.entity_id
+                    )
+                    return None
+                return value
         if decimal_value > 0:
+            self._lifetime_zero_since = None
             self._last_valid_daily_energy_value = decimal_value
             self._last_valid_daily_energy_date = today
         return value
