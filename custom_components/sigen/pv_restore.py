@@ -240,7 +240,7 @@ def _read_recorder_restore(hass, entity_id: str, cutoff: datetime,
                   if state.last_updated < cutoff
                   and (candidate := sample_from_state(state)) is not None]
     return RecorderRestore(max(candidates, key=lambda item: item.updated, default=None),
-                           bool(prior or states), latest_state_rejection=rejection)
+                           bool(candidates), latest_state_rejection=rejection)
 
 
 def choose_restore(snapshot: EnergySample | None, recorder: RecorderRestore,

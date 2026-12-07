@@ -80,6 +80,8 @@ _ENERGY_TO_KILO_WATT_HOUR = ENERGY_TO_KWH
 
 _PV_RESTORE_TIMEOUT = 10
 _PV_RESTORE_RETRY = 60
+# Keep the first few failures visible, then fall back to debug.
+_PV_RESTORE_LOG_ATTEMPTS = 3
 _PV_INTEGRATOR_KEYS = {"pv_string_accumulated_energy", "pv_string_daily_energy"}
 
 
@@ -1560,7 +1562,12 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
             )
             job_age = (monotonic() - self._pv_restore_read_started
                        if self._pv_restore_read_started is not None else None)
-            _LOGGER.warning(
+            restore_log = (
+                _LOGGER.warning
+                if self._pv_restore_attempts <= _PV_RESTORE_LOG_ATTEMPTS
+                else _LOGGER.debug
+            )
+            restore_log(
                 "PV energy restore for %s failed (%s: %s); retrying in %s seconds%s "
                 "(attempt=%s, attempt_wait=%.3f s, total_elapsed=%.3f s, "
                 "recorder_job_pending=%s, recorder_job_age=%s s, recorder_job_phase=%s, "
@@ -1784,14 +1791,10 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
             native_data = await self.async_get_last_sensor_data()
             last_state = await self.async_get_last_state()
             self._pv_restore_snapshot = snapshot_sample(native_data, last_state)
-            registry_entry = self.registry_entry
-            created = getattr(registry_entry, "created_at", None)
-            existed = registry_entry is not None and (
-                created is None or created < self._pv_restore_cutoff
-            )
-            self._pv_restore_had_snapshot = (
-                existed or native_data is not None or last_state is not None
-            )
+            # Only a usable snapshot counts as prior data. An unknown or
+            # unavailable last state is not restorable and must not block an
+            # existing counter that never produced a valid sample.
+            self._pv_restore_had_snapshot = self._pv_restore_snapshot is not None
             self.async_on_remove(self._cancel_pv_restore)
             if await self._async_restore_pv_energy():
                 self._start_integration_tracking()
