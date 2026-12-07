@@ -18,7 +18,7 @@ from homeassistant.config_entries import (  # pylint: disable=syntax-error
 from homeassistant.const import (
     CONF_NAME,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -294,6 +294,8 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         if not is_daily and not is_lifetime:
             return value
         if value is None:
+            if is_lifetime:
+                self._lifetime_zero_since = None
             return value
         try:
             decimal_value = Decimal(str(value))
@@ -363,6 +365,30 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         if self._device_type == DEVICE_TYPE_DC_CHARGER:
             return data.get("dc_chargers", {}).get(self._device_name, {}).get(self.entity_description.key)
         return None
+
+    def _restart_lifetime_zero_confirmation_if_missing(self) -> None:
+        """Restart zero confirmation when this poll brought no fresh reading.
+
+        A startup zero is confirmed only by readings throughout the window, so
+        a failed poll, a missing value or held charger telemetry restarts it.
+        """
+        key = self.entity_description.key
+        if key not in _PROTECTED_LIFETIME_ENERGY_KEYS:
+            return
+        if self._device_type == DEVICE_TYPE_AC_CHARGER:
+            # Held telemetry is the previous poll's value, not a new reading.
+            data = self.coordinator.data or {}
+            reading = data.get("ac_chargers", {}).get(self._device_name, {}).get(key)
+        else:
+            reading = self._get_raw_value()
+        if not self.coordinator.last_update_success or reading is None:
+            self._lifetime_zero_since = None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Handle updated data from the coordinator."""
+        self._restart_lifetime_zero_confirmation_if_missing()
+        super()._handle_coordinator_update()
 
     @property
     def native_value(self) -> Any:

@@ -119,6 +119,76 @@ def _guard_for(
     return MethodType(namespace["_apply_energy_zero_guard"], sensor), sensor
 
 
+_POLL_METHODS = (
+    "_apply_energy_zero_guard",
+    "_get_raw_value",
+    "_restart_lifetime_zero_confirmation_if_missing",
+)
+
+
+def _polled_sensor(key: str, device_type: str, clock: list[float]):
+    """Load the guard with the poll-side methods, still without Home Assistant."""
+    tree = _source_tree()
+    sensor_class = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == "SigenergySensor"
+    )
+    methods = [
+        node
+        for node in sensor_class.body
+        if isinstance(node, ast.FunctionDef) and node.name in _POLL_METHODS
+    ]
+    module = ast.fix_missing_locations(ast.Module(body=methods, type_ignores=[]))
+    namespace = {
+        "Any": object,
+        "Decimal": Decimal,
+        "InvalidOperation": ArithmeticError,
+        "_LOGGER": Mock(),
+        "_PROTECTED_DAILY_ENERGY_KEYS": _assigned_string_set(
+            tree, "_PROTECTED_DAILY_ENERGY_KEYS"
+        ),
+        "_PROTECTED_LIFETIME_ENERGY_KEYS": _assigned_string_set(
+            tree, "_PROTECTED_LIFETIME_ENERGY_KEYS"
+        ),
+        "dt_util": SimpleNamespace(now=lambda: datetime(2026, 9, 3, 12, 0)),
+        "monotonic": lambda: clock[0],
+        "_LIFETIME_ZERO_CONFIRM_SECONDS": _assigned_float(
+            tree, "_LIFETIME_ZERO_CONFIRM_SECONDS"
+        ),
+        "DEVICE_TYPE_PLANT": "plant",
+        "DEVICE_TYPE_INVERTER": "inverter",
+        "DEVICE_TYPE_AC_CHARGER": "ac_charger",
+        "DEVICE_TYPE_DC_CHARGER": "dc_charger",
+    }
+    exec(compile(module, SOURCE_PATH, "exec"), namespace)
+
+    sensor = SimpleNamespace(
+        entity_description=SimpleNamespace(key=key),
+        entity_id=f"sensor.{key}",
+        coordinator=SimpleNamespace(last_update_success=True, data=None),
+        _device_type=device_type,
+        _device_name="Device",
+        _last_valid_daily_energy_value=None,
+        _last_valid_daily_energy_date=datetime(2026, 9, 3).date(),
+        _is_near_daily_reset=lambda: False,
+        _lifetime_zero_since=None,
+    )
+    for name in _POLL_METHODS:
+        setattr(sensor, name, MethodType(namespace[name], sensor))
+
+    def poll(data: dict | None, *, success: bool = True):
+        """Run one coordinator update the way the entity handles it."""
+        sensor.coordinator.last_update_success = success
+        sensor.coordinator.data = data
+        sensor._restart_lifetime_zero_confirmation_if_missing()
+        if not success:
+            return None  # Unavailable entities are not evaluated.
+        return sensor._apply_energy_zero_guard(sensor._get_raw_value())
+
+    return sensor, poll
+
+
 class TestEnergyZeroGuard(unittest.TestCase):
     """Ensure lifetime and daily energy counters keep distinct reset rules."""
 
@@ -196,6 +266,57 @@ class TestEnergyZeroGuard(unittest.TestCase):
         self.assertIsNone(sensor._lifetime_zero_since)
         clock[0] += 600.0
         self.assertIsNone(guard(0))
+
+    def test_missing_reading_restarts_zero_confirmation(self) -> None:
+        """Zero, missed poll, zero, old total never publishes zero (#552 review)."""
+        key = "plant_accumulated_grid_import_energy"
+        clock = [1000.0]
+        sensor, poll = _polled_sensor(key, "plant", clock)
+
+        self.assertIsNone(poll({"plant": {key: 0}}))
+        clock[0] += 60.0
+        self.assertIsNone(poll({"plant": {}}))
+        self.assertIsNone(sensor._lifetime_zero_since)
+        clock[0] += 360.0
+        self.assertIsNone(poll({"plant": {key: 0}}))
+        clock[0] += 60.0
+        self.assertEqual(Decimal("4210.5"), poll({"plant": {key: Decimal("4210.5")}}))
+
+    def test_failed_update_restarts_zero_confirmation(self) -> None:
+        key = "inverter_accumulated_pv_energy"
+        clock = [1000.0]
+        data = {"inverters": {"Device": {key: 0}}}
+        sensor, poll = _polled_sensor(key, "inverter", clock)
+
+        self.assertIsNone(poll(data))
+        clock[0] += 60.0
+        poll(data, success=False)
+        self.assertIsNone(sensor._lifetime_zero_since)
+        clock[0] += 360.0
+        self.assertIsNone(poll(data))
+
+    def test_held_charger_value_restarts_zero_confirmation(self) -> None:
+        """A held value is a missed read, so it does not confirm a zero."""
+        key = "ac_charger_total_energy_consumed"
+        clock = [1000.0]
+        sensor, poll = _polled_sensor(key, "ac_charger", clock)
+
+        self.assertIsNone(poll({"ac_chargers": {"Device": {key: 0}}}))
+        clock[0] += 360.0
+        held = {"ac_chargers": {"Device": {}}, "_ac_charger_held": {"Device": {key: 0}}}
+        self.assertIsNone(poll(held))
+        self.assertEqual(0, sensor._get_raw_value())
+        self.assertEqual(clock[0], sensor._lifetime_zero_since)
+
+    def test_zero_seen_on_every_poll_is_published_after_confirmation(self) -> None:
+        key = "plant_accumulated_grid_import_energy"
+        clock = [1000.0]
+        _, poll = _polled_sensor(key, "plant", clock)
+
+        for _ in range(5):
+            self.assertIsNone(poll({"plant": {key: 0}}))
+            clock[0] += 60.0
+        self.assertEqual(0, poll({"plant": {key: 0}}))
 
     def test_daily_zero_is_not_held_after_startup(self) -> None:
         guard, _ = _guard_for("plant_daily_pv_energy", last=None, near_reset=False)
