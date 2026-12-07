@@ -200,9 +200,18 @@ class RecorderQueryTests(unittest.TestCase):
         self.assertIsNone(result.sample)
         self.assertFalse(result.has_history)
 
-    def test_old_unavailable_record_is_not_misclassified_as_new_installation(self):
+    def test_old_unavailable_record_without_valid_history_is_a_new_counter(self):
         self.last = [state("unavailable", NOW - timedelta(seconds=1))]
-        self.assertTrue(self.read().has_history)
+        result = self.read()
+        self.assertIsNone(result.sample)
+        self.assertFalse(result.has_history)
+
+    def test_old_unavailable_record_with_prior_valid_sample_is_not_new(self):
+        self.last = [state("unavailable", NOW - timedelta(seconds=1))]
+        self.period = [state(12, NOW - timedelta(minutes=5)), self.last[0]]
+        result = self.read()
+        self.assertEqual(Decimal(12), result.sample.value)
+        self.assertTrue(result.has_history)
 
     def test_queue_wait_and_query_time_are_measured_independently(self):
         self.last = [state(12, NOW - timedelta(seconds=1))]
@@ -359,6 +368,7 @@ class EntityRestoreTests(unittest.IsolatedAsyncioTestCase):
             "_ENERGY_TO_KILO_WATT_HOUR": pv.ENERGY_TO_KWH,
             "_PV_INTEGRATOR_KEYS": {"pv_string_daily_energy", "pv_string_accumulated_energy"},
             "_PV_RESTORE_TIMEOUT": 0, "_PV_RESTORE_RETRY": 60,
+            "_PV_RESTORE_LOG_ATTEMPTS": 3,
             "choose_restore": pv.choose_restore, "snapshot_sample": pv.snapshot_sample,
             "energy_in_kwh": pv.energy_in_kwh, "read_recorder_restore": object(),
             "RecorderJobProgress": pv.RecorderJobProgress,
@@ -478,14 +488,16 @@ class EntityRestoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([], self.executor_calls)
         self.assertEqual({}, self.config_updates[0]["data"]["values_to_init"])
 
-    async def test_existing_registry_entry_without_restore_data_remains_unknown(self):
+    async def test_existing_registry_entry_without_restore_data_starts_at_zero(self):
         self.native = self.saved = None
         self.recorded = pv.RecorderRestore(None, False)
         entity = self.entity()
         await entity.async_added_to_hass()
-        self.assertIsNone(entity.native_value)
-        self.assertEqual([], self.listeners)
-        self.assertEqual(60, self.timers[0].delay)
+        self.assertEqual(Decimal(0), entity.native_value)
+        self.assertEqual(1, len(self.listeners))
+        row = self.coordinator.pv_restore_states[entity.entity_id]
+        self.assertEqual("restored", row["status"])
+        self.assertEqual("new_sensor", row["source"])
 
     async def test_genuinely_new_registry_counter_starts_at_zero(self):
         self.native = self.saved = None
@@ -521,6 +533,24 @@ class EntityRestoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([Decimal("12.500856")], self.writes)
         self.assertEqual(self.now, entity._last_integration_time)
         self.assertEqual(1, len(self.listeners))
+
+    async def test_repeated_restore_failures_warn_only_for_first_three_attempts(self):
+        self.worker_error = OSError("database not ready")
+        entity = self.entity()
+        with self.assertLogs(self.namespace["_LOGGER"], level="DEBUG") as logs:
+            await entity.async_added_to_hass()
+            for _ in range(3):
+                self.timers[-1].callback(self.now)
+                await asyncio.gather(*self.tasks)
+        warnings = [r for r in logs.records if r.levelno == logging.WARNING
+                    and "PV energy restore" in r.getMessage()]
+        debugs = [r for r in logs.records if r.levelno == logging.DEBUG
+                  and "PV energy restore" in r.getMessage()]
+        self.assertEqual(3, len(warnings))
+        self.assertEqual(1, len(debugs))
+        self.assertIn("attempt=4", debugs[0].getMessage())
+        self.assertIsNone(entity.native_value)
+        self.assertTrue(entity._pv_restore_pending)
 
     async def test_timeout_reuses_single_executor_job_when_it_finishes_late(self):
         self.pending_future = asyncio.get_running_loop().create_future()
