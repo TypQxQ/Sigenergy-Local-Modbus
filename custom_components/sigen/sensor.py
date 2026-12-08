@@ -258,6 +258,8 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         self._last_valid_daily_energy_value: Decimal | None = None
         self._last_valid_daily_energy_date: date | None = None
         self._lifetime_zero_since: float | None = None
+        # False while the value shown is held telemetry, not this poll's read.
+        self._lifetime_reading_fresh = True
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -320,6 +322,9 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
                 )
                 return None
             if is_lifetime:
+                if not self._lifetime_reading_fresh:
+                    # A held zero neither starts nor completes confirmation.
+                    return None
                 now = monotonic()
                 if self._lifetime_zero_since is None:
                     self._lifetime_zero_since = now
@@ -375,16 +380,19 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         key = self.entity_description.key
         if key not in _PROTECTED_LIFETIME_ENERGY_KEYS:
             return
+        self._lifetime_reading_fresh = True
         if not self.coordinator.last_update_success:
             self._lifetime_zero_since = None
             return
         if self._device_type == DEVICE_TYPE_AC_CHARGER:
             data = self.coordinator.data or {}
-            if self._device_name in data.get("_ac_chargers_waiting", ()):
-                # Early publication while this charger's read is still running.
-                return
             # Held telemetry is the previous poll's value, not a new reading.
             reading = data.get("ac_chargers", {}).get(self._device_name, {}).get(key)
+            self._lifetime_reading_fresh = reading is not None
+            if self._device_name in data.get("_ac_chargers_waiting", ()):
+                # Early publication while this charger's read is still running:
+                # keep the window, but only the finished read can confirm it.
+                return
         else:
             reading = self._get_raw_value()
         if reading is None:

@@ -115,6 +115,7 @@ def _guard_for(
         _last_valid_daily_energy_date=datetime(2026, 9, 3).date(),
         _is_near_daily_reset=lambda: near_reset,
         _lifetime_zero_since=None,
+        _lifetime_reading_fresh=True,
     )
     return MethodType(namespace["_apply_energy_zero_guard"], sensor), sensor
 
@@ -173,6 +174,7 @@ def _polled_sensor(key: str, device_type: str, clock: list[float]):
         _last_valid_daily_energy_date=datetime(2026, 9, 3).date(),
         _is_near_daily_reset=lambda: False,
         _lifetime_zero_since=None,
+        _lifetime_reading_fresh=True,
     )
     for name in _POLL_METHODS:
         setattr(sensor, name, MethodType(namespace[name], sensor))
@@ -306,7 +308,7 @@ class TestEnergyZeroGuard(unittest.TestCase):
         held = {"ac_chargers": {"Device": {}}, "_ac_charger_held": {"Device": {key: 0}}}
         self.assertIsNone(poll(held))
         self.assertEqual(0, sensor._get_raw_value())
-        self.assertEqual(clock[0], sensor._lifetime_zero_since)
+        self.assertIsNone(sensor._lifetime_zero_since)
 
     def test_early_publication_does_not_restart_charger_confirmation(self) -> None:
         """A charger read still running at early publication is not a miss."""
@@ -326,6 +328,27 @@ class TestEnergyZeroGuard(unittest.TestCase):
             self.assertEqual(1000.0, sensor._lifetime_zero_since)
             clock[0] += 58.0
         self.assertEqual(0, poll({"ac_chargers": {"Device": {key: 0}}}))
+
+    def test_held_zero_at_early_publication_does_not_complete_confirmation(self) -> None:
+        """Only the finished read can publish a confirmed zero (#552 review)."""
+        key = "ac_charger_total_energy_consumed"
+        clock = [1000.0]
+        sensor, poll = _polled_sensor(key, "ac_charger", clock)
+        early = {
+            "ac_chargers": {"Device": {}},
+            "_ac_charger_held": {"Device": {key: 0}},
+            "_ac_chargers_waiting": ["Device"],
+        }
+
+        for _ in range(5):
+            self.assertIsNone(poll({"ac_chargers": {"Device": {key: 0}}}))
+            clock[0] += 60.0
+        self.assertIsNone(poll(early))
+        self.assertEqual(1000.0, sensor._lifetime_zero_since)
+        clock[0] += 2.0
+        self.assertEqual(
+            Decimal("812.4"), poll({"ac_chargers": {"Device": {key: Decimal("812.4")}}})
+        )
 
     def test_failed_update_after_early_publication_restarts_confirmation(self) -> None:
         """Early data left in place by a failed update does not skip the restart."""
