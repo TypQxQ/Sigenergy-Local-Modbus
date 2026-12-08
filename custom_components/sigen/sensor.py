@@ -3,6 +3,7 @@
 from __future__ import annotations
 import logging
 from datetime import date, timedelta
+from time import monotonic
 from typing import Any, Optional, cast
 from decimal import Decimal, InvalidOperation
 
@@ -17,7 +18,7 @@ from homeassistant.config_entries import (  # pylint: disable=syntax-error
 from homeassistant.const import (
     CONF_NAME,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -66,12 +67,38 @@ _PROTECTED_DAILY_ENERGY_KEYS = frozenset({
 # Lifetime energy sensor keys where zero is never a legitimate reset after a
 # positive reading has been observed. Keep these separate from daily counters:
 # daily counters may reset around midnight, while lifetime counters must not.
+# These sensors use the total_increasing state class, so a transient zero
+# followed by the previous value would add the whole count to the statistics.
 _PROTECTED_LIFETIME_ENERGY_KEYS = frozenset({
+    "plant_accumulated_pv_energy",
+    "plant_accumulated_consumed_energy",
+    *(f"plant_smart_load_{index}_total_consumption" for index in range(1, 25)),
+    "plant_total_generation_of_third_party_inverter",
+    "plant_accumulated_battery_charge_energy",
+    "plant_accumulated_battery_discharge_energy",
+    "plant_total_charged_energy_of_the_evdc",
+    "plant_total_discharged_energy_of_the_evdc",
+    "plant_accumulated_grid_import_energy",
+    "plant_accumulated_grid_export_energy",
+    "plant_total_energy_output_of_oil_fueled_generator",
+    "plant_total_charged_energy_of_the_evac",
+    "plant_total_generation_of_self_pv",
+    "inverter_accumulated_pv_energy",
+    "inverter_ess_accumulated_charge_energy",
+    "inverter_ess_accumulated_discharge_energy",
+    "ac_charger_total_energy_consumed",
     "dc_charger_total_charging_capacity",
+    "dc_charger_total_discharging_capacity",
 })
 
 # Legitimate midnight resets are allowed within ±20 minutes of 00:00.
 _DAILY_RESET_WINDOW = timedelta(minutes=20)
+
+# Until a lifetime counter has shown a positive value since startup, a zero is
+# published only after it has persisted this long. Recorder statistics already
+# hold the previous total, so a brief zero after a restart would otherwise be
+# counted as a meter reset and the whole total counted again when it returns.
+_LIFETIME_ZERO_CONFIRM_SECONDS = 300.0
 
 
 async def async_setup_entry(
@@ -230,6 +257,9 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         )
         self._last_valid_daily_energy_value: Decimal | None = None
         self._last_valid_daily_energy_date: date | None = None
+        self._lifetime_zero_since: float | None = None
+        # False while the value shown is held telemetry, not this poll's read.
+        self._lifetime_reading_fresh = True
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -257,7 +287,8 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         """Suppress transient zero drops for protected energy sensors.
 
         Daily counters may legitimately reset around midnight. Lifetime counters
-        never legitimately reset after a positive value has been observed.
+        never legitimately reset after a positive value has been observed, and
+        before that a zero is published only once it has persisted.
         """
         key = self.entity_description.key
         is_daily = key in _PROTECTED_DAILY_ENERGY_KEYS
@@ -265,6 +296,8 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         if not is_daily and not is_lifetime:
             return value
         if value is None:
+            if is_lifetime:
+                self._lifetime_zero_since = None
             return value
         try:
             decimal_value = Decimal(str(value))
@@ -288,7 +321,21 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
                     last,
                 )
                 return None
+            if is_lifetime:
+                if not self._lifetime_reading_fresh:
+                    # A held zero neither starts nor completes confirmation.
+                    return None
+                now = monotonic()
+                if self._lifetime_zero_since is None:
+                    self._lifetime_zero_since = now
+                if now - self._lifetime_zero_since < _LIFETIME_ZERO_CONFIRM_SECONDS:
+                    _LOGGER.debug(
+                        "[%s] Holding unconfirmed zero after startup", self.entity_id
+                    )
+                    return None
+                return value
         if decimal_value > 0:
+            self._lifetime_zero_since = None
             self._last_valid_daily_energy_value = decimal_value
             self._last_valid_daily_energy_date = today
         return value
@@ -323,6 +370,39 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         if self._device_type == DEVICE_TYPE_DC_CHARGER:
             return data.get("dc_chargers", {}).get(self._device_name, {}).get(self.entity_description.key)
         return None
+
+    def _restart_lifetime_zero_confirmation_if_missing(self) -> None:
+        """Restart zero confirmation when this poll brought no fresh reading.
+
+        A startup zero is confirmed only by readings throughout the window, so
+        a failed poll, a missing value or held charger telemetry restarts it.
+        """
+        key = self.entity_description.key
+        if key not in _PROTECTED_LIFETIME_ENERGY_KEYS:
+            return
+        self._lifetime_reading_fresh = True
+        if not self.coordinator.last_update_success:
+            self._lifetime_zero_since = None
+            return
+        if self._device_type == DEVICE_TYPE_AC_CHARGER:
+            data = self.coordinator.data or {}
+            # Held telemetry is the previous poll's value, not a new reading.
+            reading = data.get("ac_chargers", {}).get(self._device_name, {}).get(key)
+            self._lifetime_reading_fresh = reading is not None
+            if self._device_name in data.get("_ac_chargers_waiting", ()):
+                # Early publication while this charger's read is still running:
+                # keep the window, but only the finished read can confirm it.
+                return
+        else:
+            reading = self._get_raw_value()
+        if reading is None:
+            self._lifetime_zero_since = None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Handle updated data from the coordinator."""
+        self._restart_lifetime_zero_confirmation_if_missing()
+        super()._handle_coordinator_update()
 
     @property
     def native_value(self) -> Any:

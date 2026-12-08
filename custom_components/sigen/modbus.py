@@ -353,6 +353,11 @@ class SigenergyModbusHub:
         for poll in self._endpoint_polls.values():
             poll.finish_update()
 
+    def reset_poll_progress(self) -> None:
+        """Discard saved reads on every link; capabilities are kept."""
+        for _role, _info, group in self._all_groups():
+            group.reset_poll_progress()
+
     def poll_endpoint_diagnostics(self) -> list[dict]:
         """Return request and recovery statistics for each configured link."""
         return [{**poll.diagnostics(), "commands": dict(poll.writes.counts),

@@ -514,6 +514,151 @@ class TestPollTimeoutRecovery(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(1, shared.stops)
         self.assertEqual(1, len(hub.poll_endpoint_diagnostics()))
 
+    async def _interrupt_refresh(self, device, interrupts, *, reply_during_next=False):
+        """Stop refreshes on one device's last block, change registers, poll again.
+
+        Each interrupt is "caller", "deadline" or "both" at once. The first one
+        hits the blocked read; later ones hit the wait for that surviving request.
+        """
+        const = _load_sigen_module("const")
+        link = {const.CONF_HOST: "sigen.local", const.CONF_PORT: 502}
+        entry = _ConfigEntry({
+            const.CONF_PLANT_CONNECTION: {**link, const.CONF_SLAVE_ID: 247},
+            const.CONF_INVERTER_CONNECTIONS: {
+                "one": {**link, const.CONF_SLAVE_ID: 1, const.CONF_INVERTER_HAS_DCCHARGER: True},
+            },
+            const.CONF_AC_CHARGER_CONNECTIONS: {
+                "ac": {**link, const.CONF_HOST: "charger.local", const.CONF_SLAVE_ID: 2},
+            },
+        })
+        units = {name: self.connection.for_unit(slave)
+                 for name, slave in (("plant", 247), ("inverter", 1), ("dc", 3), ("ac", 2))}
+        with patch.object(self.modbus, "_acquire_unit",
+                          side_effect=[units["plant"], units["inverter"], units["ac"]]):
+            hub = self.modbus.SigenergyModbusHub(None, entry)
+        charger_endpoint = hub._ac_chargers["ac"]._group._endpoint_poll
+        self.endpoint = hub._plant._group._endpoint_poll
+        self.assertIsNot(self.endpoint, charger_endpoint)
+        groups = {name: self.make_group(unit) for name, unit in units.items()}
+        groups["ac"]._endpoint_poll = charger_endpoint
+        groups["ac"]._endpoint_writes = charger_endpoint.writes
+        hub._plant._group = groups["plant"]
+        hub._inverters["one"]._inverter_group = groups["inverter"]
+        hub._inverters["one"]._dc_charger_group = groups["dc"]
+        hub._ac_chargers["ac"]._group = groups["ac"]
+        coordinator, _, namespace = _make_coordinator()
+        coordinator.hub = hub
+        coordinator._last_successful_update_sequence = 1
+        deadlines = []
+
+        def deadline(_seconds):
+            deadlines.append(asyncio.timeout(60))
+            return deadlines[-1]
+
+        namespace["asyncio_timeout"] = deadline
+        namespace["CONF_INVERTER_HAS_DCCHARGER"] = const.CONF_INVERTER_HAS_DCCHARGER
+        started, release = asyncio.Event(), asyncio.Event()
+        calls = {name: [] for name in units}
+
+        def reader(name, original):
+            async def read(address, count):
+                calls[name].append(address)
+                if name == device and address == 300 and not release.is_set():
+                    started.set()
+                    await release.wait()
+                return await original(address, count)
+
+            return read
+
+        patches = [patch.object(unit, "read_input_registers", reader(name, unit.read_input_registers))
+                   for name, unit in units.items()]
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+        tasks = []
+        try:
+            for number, interrupt in enumerate(interrupts):
+                task = asyncio.create_task(coordinator.async_refresh())
+                tasks.append(task)
+                if number:
+                    for _ in range(20):
+                        await asyncio.sleep(0)
+                    self.assertFalse(task.done())
+                else:
+                    await asyncio.wait_for(started.wait(), 1)
+                if interrupt != "caller":
+                    deadlines[-1].reschedule(asyncio.get_running_loop().time())
+                if interrupt != "deadline":
+                    task.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await asyncio.wait_for(task, 1)
+                else:
+                    await asyncio.wait_for(task, 1)
+            # The abandoned wire request is still tracked, not cancelled.
+            self.assertEqual(1, len(groups[device]._pending_requests))
+            saved = groups[device]._read_round
+            for name, unit in units.items():
+                unit.load_raw({"input": {100: 91, 200: 92, 300: 93}})
+                calls[name].clear()
+            if reply_during_next:
+                task = asyncio.create_task(coordinator.async_refresh())
+                tasks.append(task)
+                for _ in range(20):
+                    await asyncio.sleep(0)
+                # Nothing is queued behind the survivor.
+                self.assertEqual([], calls[device])
+                self.assertEqual(1, len(groups[device]._pending_requests))
+                release.set()
+            else:
+                release.set()
+                await asyncio.wait(groups[device]._pending_requests.copy(), timeout=1)
+                tasks.append(asyncio.create_task(coordinator.async_refresh()))
+            await asyncio.wait_for(tasks[-1], 1)
+        finally:
+            release.set()
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self.assertTrue(coordinator.last_update_success)
+        for group in groups.values():
+            self.assertFalse(group._pending_requests)
+            self.assertEqual({"first": True, "middle": True, "last": True},
+                             group._field_support["readings"])
+        data = coordinator.data
+        data = {"plant": data["plant"], "inverter": data["inverters"]["one"],
+                "dc": data["dc_chargers"]["one"], "ac": data["ac_chargers"]["ac"]}
+        return data, calls, groups, saved
+
+    async def test_caller_cancelled_refresh_rereads_every_saved_block(self):
+        for device in ("plant", "inverter", "dc", "ac"):
+            for reply_during_next in (False, True):
+                with self.subTest(device=device, reply_during_next=reply_during_next):
+                    data, calls, groups, saved = await self._interrupt_refresh(
+                        device, ["caller"], reply_during_next=reply_during_next)
+                    self.assertIsNone(saved)
+                    for name in data:
+                        self.assertEqual({"first": 91, "middle": 92, "last": 93}, data[name], name)
+                        self.assertEqual([100, 200, 300], calls[name], name)
+                    self.assertEqual(0, groups[device].poll_resumes)
+
+    async def test_own_deadline_still_resumes_saved_reads(self):
+        for device in ("plant", "inverter", "dc", "ac"):
+            with self.subTest(device=device):
+                data, calls, groups, saved = await self._interrupt_refresh(device, ["deadline"])
+                self.assertIsNotNone(saved)
+                # The two completed blocks and the late reply are reused.
+                self.assertEqual({"first": 1, "middle": 2, "last": 93}, data[device])
+                self.assertEqual([], calls[device])
+                self.assertEqual(1, groups[device].poll_resumes)
+
+    async def test_caller_cancel_discards_reads_saved_around_a_deadline(self):
+        for interrupts in (["both"], ["deadline", "caller"], ["caller", "caller"]):
+            with self.subTest(interrupts=interrupts):
+                data, calls, groups, saved = await self._interrupt_refresh("inverter", interrupts)
+                self.assertIsNone(saved)
+                self.assertEqual({"first": 91, "middle": 92, "last": 93}, data["inverter"])
+                self.assertEqual([100, 200, 300], calls["inverter"])
+                self.assertEqual(0, groups["inverter"].poll_resumes)
+
     async def test_stop_logging_warns_once_until_an_update_finishes_without_a_stop(self):
         const = _load_sigen_module("const")
         entry = _ConfigEntry({

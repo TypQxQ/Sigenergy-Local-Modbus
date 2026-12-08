@@ -2394,7 +2394,7 @@ class SigenergyCalculatedSensors:
             device_class=SensorDeviceClass.ENERGY,
             native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
             suggested_display_precision=2,
-            state_class=SensorStateClass.TOTAL,
+            state_class=SensorStateClass.TOTAL_INCREASING,
             # Source entity ID (e.g., sensor.sigen_inverter_XYZ_pv1_power)
             # will be dynamically constructed in sensor.py using device_name and pv_idx.
             # This source_key identifies the *type* of source.

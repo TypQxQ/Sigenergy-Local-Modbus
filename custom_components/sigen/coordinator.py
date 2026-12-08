@@ -254,10 +254,13 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                     if pending:
                         # Publish the fresh plant/inverter snapshot without moving
                         # HA's refresh timer or declaring the poll complete.
+                        waiting = {name for name, task in ac_tasks.items() if task in pending}
                         early_data = with_held_charger_telemetry(
                             {**snapshot, "ac_chargers": completed_data(ac_tasks)},
-                            waiting={name for name, task in ac_tasks.items() if task in pending},
+                            waiting=waiting,
                         )
+                        # Chargers still being read; the final snapshot drops this.
+                        early_data["_ac_chargers_waiting"] = sorted(waiting)
                         self.data = early_data
                         self.async_update_listeners()
 
@@ -349,6 +352,10 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                 if device_tasks:
                     await asyncio.gather(*device_tasks, return_exceptions=True)
             finally:
+                # A refresh abandoned by its caller must not supply words to a
+                # later one. Our own deadline and read failures keep progress.
+                if (refresh := asyncio.current_task()) and refresh.cancelling():
+                    self.hub.reset_poll_progress()
                 if status in {"success", "partial"}:
                     self.hub.finish_poll_update()
                 for device in devices_at_deadline:
