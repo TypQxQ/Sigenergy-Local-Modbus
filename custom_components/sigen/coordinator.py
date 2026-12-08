@@ -254,10 +254,13 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                     if pending:
                         # Publish the fresh plant/inverter snapshot without moving
                         # HA's refresh timer or declaring the poll complete.
+                        waiting = {name for name, task in ac_tasks.items() if task in pending}
                         early_data = with_held_charger_telemetry(
                             {**snapshot, "ac_chargers": completed_data(ac_tasks)},
-                            waiting={name for name, task in ac_tasks.items() if task in pending},
+                            waiting=waiting,
                         )
+                        # Chargers still being read; the final snapshot drops this.
+                        early_data["_ac_chargers_waiting"] = sorted(waiting)
                         self.data = early_data
                         self.async_update_listeners()
 

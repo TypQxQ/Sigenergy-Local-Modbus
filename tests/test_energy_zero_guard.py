@@ -308,6 +308,37 @@ class TestEnergyZeroGuard(unittest.TestCase):
         self.assertEqual(0, sensor._get_raw_value())
         self.assertEqual(clock[0], sensor._lifetime_zero_since)
 
+    def test_early_publication_does_not_restart_charger_confirmation(self) -> None:
+        """A charger read still running at early publication is not a miss."""
+        key = "ac_charger_total_energy_consumed"
+        clock = [1000.0]
+        sensor, poll = _polled_sensor(key, "ac_charger", clock)
+
+        for _ in range(5):
+            self.assertIsNone(poll({"ac_chargers": {"Device": {key: 0}}}))
+            clock[0] += 2.0
+            early = {
+                "ac_chargers": {"Device": {}},
+                "_ac_charger_held": {"Device": {key: 0}},
+                "_ac_chargers_waiting": ["Device"],
+            }
+            self.assertIsNone(poll(early))
+            self.assertEqual(1000.0, sensor._lifetime_zero_since)
+            clock[0] += 58.0
+        self.assertEqual(0, poll({"ac_chargers": {"Device": {key: 0}}}))
+
+    def test_failed_update_after_early_publication_restarts_confirmation(self) -> None:
+        """Early data left in place by a failed update does not skip the restart."""
+        key = "ac_charger_total_energy_consumed"
+        clock = [1000.0]
+        sensor, poll = _polled_sensor(key, "ac_charger", clock)
+
+        self.assertIsNone(poll({"ac_chargers": {"Device": {key: 0}}}))
+        clock[0] += 60.0
+        early = {"ac_chargers": {"Device": {}}, "_ac_chargers_waiting": ["Device"]}
+        poll(early, success=False)
+        self.assertIsNone(sensor._lifetime_zero_since)
+
     def test_zero_seen_on_every_poll_is_published_after_confirmation(self) -> None:
         key = "plant_accumulated_grid_import_energy"
         clock = [1000.0]

@@ -375,13 +375,19 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
         key = self.entity_description.key
         if key not in _PROTECTED_LIFETIME_ENERGY_KEYS:
             return
+        if not self.coordinator.last_update_success:
+            self._lifetime_zero_since = None
+            return
         if self._device_type == DEVICE_TYPE_AC_CHARGER:
-            # Held telemetry is the previous poll's value, not a new reading.
             data = self.coordinator.data or {}
+            if self._device_name in data.get("_ac_chargers_waiting", ()):
+                # Early publication while this charger's read is still running.
+                return
+            # Held telemetry is the previous poll's value, not a new reading.
             reading = data.get("ac_chargers", {}).get(self._device_name, {}).get(key)
         else:
             reading = self._get_raw_value()
-        if not self.coordinator.last_update_success or reading is None:
+        if reading is None:
             self._lifetime_zero_since = None
 
     @callback
