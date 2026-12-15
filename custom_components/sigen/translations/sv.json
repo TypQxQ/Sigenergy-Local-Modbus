@@ -389,7 +389,8 @@
         "state": {
           "on_grid": "Nätansluten",
           "off_grid_auto": "Frånkopplad från elnätet (automatiskt)",
-          "off_grid_manual": "Frånkopplad från elnätet (manuellt)"
+          "off_grid_manual": "Frånkopplad från elnätet (manuellt)",
+          "on_generator": "Generatordrift"
         }
       },
       "plant_max_active_power": {

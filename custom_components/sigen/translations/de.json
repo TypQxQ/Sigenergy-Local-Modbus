@@ -270,7 +270,8 @@
         "state": {
           "on_grid": "Netzgekoppelt",
           "off_grid_auto": "Inselbetrieb (automatisch)",
-          "off_grid_manual": "Inselbetrieb (manuell)"
+          "off_grid_manual": "Inselbetrieb (manuell)",
+          "on_generator": "Generatorbetrieb"
         },
         "name": "Netzverbindungsstatus"
       },

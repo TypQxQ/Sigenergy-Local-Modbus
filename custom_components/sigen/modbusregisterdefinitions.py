@@ -213,7 +213,11 @@ class DCChargerRunningState(IntEnum):
 # "unavailable", which Home Assistant reserves for its own entity states.
 ENUM_SENSOR_STATES: dict[str, dict[int, str]] = {
     "plant_grid_sensor_status": {0: "offline", 1: "online"},
-    "plant_on_off_grid_status": {0: "on_grid", 1: "off_grid_auto", 2: "off_grid_manual"},
+    "plant_on_off_grid_status": {
+        0: "on_grid", 1: "off_grid_auto", 2: "off_grid_manual",
+        # Undocumented; seen while a generator on the Gateway supplies the plant (#559).
+        3: "on_generator",
+    },
     "plant_running_state": {s.value: s.name.lower() for s in RunningState},
     "plant_ems_work_mode": {s.value: s.name.lower() for s in EMSWorkMode},
     "inverter_running_state": {s.value: s.name.lower() for s in RunningState},
@@ -313,7 +317,7 @@ PLANT_RUNNING_INFO_REGISTERS = {
         register_type=RegisterType.READ_ONLY,
         data_type=DataType.U16,
         gain=1,
-        description="On/Off Grid status (0: ongrid, 1: offgrid(auto), 2: offgrid(manual))",
+        description="On/Off Grid status (0: ongrid, 1: offgrid(auto), 2: offgrid(manual), 3: on generator)",
     ),
     "plant_max_active_power": ModbusRegisterDefinition(
         address=30010,

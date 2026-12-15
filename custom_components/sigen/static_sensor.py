@@ -1135,7 +1135,7 @@ class StaticSensors:
             state_class=SensorStateClass.TOTAL_INCREASING,
             round_digits=6,
             icon="mdi:generator-stationary",
-            suggested_unit_of_measurement=UnitOfEnergy.MEGA_WATT_HOUR,
+            # A backup generator's lifetime total is usually a few kWh (#559).
             entity_registry_enabled_default=False,
         ),
         SigenergySensorEntityDescription(

@@ -263,13 +263,19 @@ class SigenergySensor(SigenergyEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Expose translatable alarm details."""
+        """Expose translatable alarm details and unrecognised enum values."""
         attributes = super().extra_state_attributes
         key = self.entity_description.key
         if group := ALARM_REGISTER_GROUPS.get(key):
             details = alarm_state_attributes(key, self._get_raw_value(), ALARM_CODES[group])
             if details is not None:
                 return {**(attributes or {}), **details}
+        enum_states = ENUM_SENSOR_STATES.get(key)
+        if enum_states is not None:
+            raw_value = self._get_raw_value()
+            if raw_value is not None and raw_value not in enum_states:
+                # The state is unknown; show the device's value for automations and reports.
+                return {**(attributes or {}), "raw_value": raw_value}
         return attributes
 
     def _is_near_daily_reset(self) -> bool:
