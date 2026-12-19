@@ -80,6 +80,8 @@ _ENERGY_TO_KILO_WATT_HOUR = ENERGY_TO_KWH
 
 _PV_RESTORE_TIMEOUT = 10
 _PV_RESTORE_RETRY = 60
+# Later failures are logged at debug level. The retries continue.
+_PV_RESTORE_WARNINGS = 3
 _PV_INTEGRATOR_KEYS = {"pv_string_accumulated_energy", "pv_string_daily_energy"}
 
 
@@ -1368,10 +1370,8 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
         self._cancel_max_sub_interval_exceeded_callback = None  # Will store the cancel handle
         self._last_integration_time = dt_util.utcnow()
         self._last_integration_trigger = IntegrationTrigger.STATE_EVENT
-        # Entity registration happens after construction. This also lets us
-        # distinguish a genuinely new counter from an old registry entry whose
-        # snapshots/history are missing.
         self._pv_restore_cutoff = self._last_integration_time
+        self._pv_restore_last_native: Decimal | None = None
         self._pv_restore_pending = False
         self._pv_restore_removed = False
         self._pv_restore_retry_cancel = None
@@ -1514,7 +1514,7 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
             )
             result = choose_restore(
                 self._pv_restore_snapshot, recorded,
-                self._pv_restore_had_snapshot, self._pv_restore_cutoff,
+                self._pv_restore_last_native, self._pv_restore_cutoff,
                 dt_util.now(), "daily" in self.entity_description.key,
                 entity_id=self.entity_id,
             )
@@ -1560,7 +1560,9 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
             )
             job_age = (monotonic() - self._pv_restore_read_started
                        if self._pv_restore_read_started is not None else None)
-            _LOGGER.warning(
+            _LOGGER.log(
+                logging.WARNING if self._pv_restore_attempts <= _PV_RESTORE_WARNINGS
+                else logging.DEBUG,
                 "PV energy restore for %s failed (%s: %s); retrying in %s seconds%s "
                 "(attempt=%s, attempt_wait=%.3f s, total_elapsed=%.3f s, "
                 "recorder_job_pending=%s, recorder_job_age=%s s, recorder_job_phase=%s, "
@@ -1784,14 +1786,9 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
             native_data = await self.async_get_last_sensor_data()
             last_state = await self.async_get_last_state()
             self._pv_restore_snapshot = snapshot_sample(native_data, last_state)
-            registry_entry = self.registry_entry
-            created = getattr(registry_entry, "created_at", None)
-            existed = registry_entry is not None and (
-                created is None or created < self._pv_restore_cutoff
-            )
-            self._pv_restore_had_snapshot = (
-                existed or native_data is not None or last_state is not None
-            )
+            self._pv_restore_last_native = energy_in_kwh(
+                native_data.native_value, native_data.native_unit_of_measurement,
+            ) if native_data is not None else None
             self.async_on_remove(self._cancel_pv_restore)
             if await self._async_restore_pv_energy():
                 self._start_integration_tracking()
