@@ -73,6 +73,15 @@ class SigenergyModbusError(HomeAssistantError):
 _REQUEST_TIMEOUT = 20.0
 _RECONNECT_COOLDOWN = 60.0
 _POLL_TIMEOUT_LIMIT = 2
+#: AC chargers drop single requests and answer the next one (#450). Their reads
+#: therefore get a short, learned wait and are repeated on the same connection.
+#: A new attempt may start for this long, to outlast a charger's own pauses.
+_CHARGER_RETRY_WINDOW = 7.0
+_CHARGER_MIN_WAIT = 1.5
+_CHARGER_INITIAL_WAIT = 5.0
+_CHARGER_WAIT_FACTOR = 1.5
+_CHARGER_WAIT_SAMPLES = 10
+_LATENCY_SAMPLES = 200
 _DISCOVERY_TIMING_SAMPLES = 8
 _MIN_DISCOVERY_PAUSE = 0.01
 _MAX_PV_STRINGS = 36
@@ -114,6 +123,68 @@ class _DiscoveryTiming:
         return max(_MIN_DISCOVERY_PAUSE, pause), max(10 * average, max(self.samples))
 
 
+def _latency_summary(latencies) -> dict:
+    """Summarise recent reply times for diagnostics."""
+    samples = sorted(latencies)
+    return {
+        "samples": len(samples),
+        "p50": samples[ceil(len(samples) * 0.5) - 1] if samples else None,
+        "p90": samples[ceil(len(samples) * 0.9) - 1] if samples else None,
+        "max": samples[-1] if samples else None,
+    }
+
+
+class _ChargerReplies:
+    """Learn how long one AC charger needs to answer."""
+
+    def __init__(self) -> None:
+        self.latencies: deque[float] = deque(maxlen=_LATENCY_SAMPLES)
+        self.requests = 0
+        self.timeouts = 0
+        self.recovered_reads = 0
+        self.failed_reads = 0
+        self.silent_update: int | None = None
+        self._backoff: float | None = None
+
+    @property
+    def wait(self) -> float:
+        """Seconds to wait for a reply before asking again."""
+        if self._backoff is not None:
+            return self._backoff
+        floor = (_CHARGER_MIN_WAIT if len(self.latencies) >= _CHARGER_WAIT_SAMPLES
+                 else _CHARGER_INITIAL_WAIT)
+        longest = max(self.latencies, default=0.0)
+        return min(_REQUEST_TIMEOUT, max(floor, longest * _CHARGER_WAIT_FACTOR))
+
+    def record_reply(self, latency: float | None) -> None:
+        """Use a reply; `None` means its time included a new connection."""
+        self._backoff = None
+        if latency is not None:
+            self.latencies.append(latency)
+
+    def record_silence(self, update: int) -> None:
+        """Wait longer next time, in case the replies have become slower.
+
+        Replies cut off by the wait are never measured, so the wait has to grow
+        on its own. After the longest wait it starts over: a charger that is
+        switched off must not hold the shared connection that long every time.
+        """
+        self.failed_reads += 1
+        self.silent_update = update
+        wait = self.wait
+        self._backoff = None if wait >= _REQUEST_TIMEOUT else min(_REQUEST_TIMEOUT, wait * 2)
+
+    def diagnostics(self) -> dict:
+        return {
+            "requests": self.requests,
+            "timeouts": self.timeouts,
+            "recovered_reads": self.recovered_reads,
+            "failed_reads": self.failed_reads,
+            "reply_wait_seconds": self.wait,
+            "reply_latency_seconds": _latency_summary(self.latencies),
+        }
+
+
 class _EndpointPoll:
     """Coordinate polling and record recovery for units on one shared socket."""
 
@@ -123,6 +194,7 @@ class _EndpointPoll:
         self.lock = writes.lock
         self.update = 0
         self.update_timeouts = 0
+        self.update_replies = 0
         self.last_reconnect = float("-inf")
         self.last_reconnect_at: str | None = None
         self.requests = 0
@@ -131,7 +203,7 @@ class _EndpointPoll:
         self.successful_rereads = 0
         self.stops = 0
         self._stop_streak = False
-        self.latencies: deque[float] = deque(maxlen=200)
+        self.latencies: deque[float] = deque(maxlen=_LATENCY_SAMPLES)
 
     @property
     def stopped(self) -> bool:
@@ -140,6 +212,7 @@ class _EndpointPoll:
     def begin_update(self) -> None:
         self.update += 1
         self.update_timeouts = 0
+        self.update_replies = 0
 
     def finish_update(self) -> None:
         if self._stop_streak and not self.stopped:
@@ -168,6 +241,7 @@ class _EndpointPoll:
                         *self.endpoint, _POLL_TIMEOUT_LIMIT,
                     )
             raise
+        self.update_replies += 1
         if sample_latency:
             self.latencies.append(time.perf_counter() - started)
         return block
@@ -206,6 +280,62 @@ class _EndpointPoll:
             )
             return block
 
+    async def async_read_charger(
+        self, unit: ModbusUnit, read: Callable[[int, int], Awaitable[list[int]]],
+        start: int, count: int, update: int, is_current: Callable[[], bool],
+        replies: _ChargerReplies,
+    ) -> list[int]:
+        """Read one AC charger block, asking again soon after a lost request.
+
+        The lock is released between attempts, so a waiting write or another
+        device's read goes first. Missed charger replies say nothing about the
+        shared link: they neither stop polling nor recycle a link that has
+        answered during this update.
+        """
+        first_sent: float | None = None
+        retried = False
+        while True:
+            async with self.lock:
+                if (self.stopped or update != self.update or not is_current()
+                        or replies.silent_update == update):
+                    raise EndpointStopped
+                if first_sent is None:
+                    first_sent = time.monotonic()
+                # Opening the connection is not part of the charger's reply.
+                connected = unit.connected
+                wait = replies.wait if connected else _REQUEST_TIMEOUT
+                self.requests += 1
+                replies.requests += 1
+                sent = time.perf_counter()
+                try:
+                    # The link's own timeout is shared by every device on it.
+                    async with asyncio.timeout(wait):
+                        block = await read(start, count)
+                except (TimeoutError, ModbusTimeoutError) as ex:
+                    self.timeouts += 1
+                    replies.timeouts += 1
+                    if time.monotonic() - first_sent >= _CHARGER_RETRY_WINDOW:
+                        replies.record_silence(update)
+                        if not self.update_replies:
+                            await self.async_recycle_locked(unit, start, count)
+                        raise ModbusTimeoutError(
+                            f"No reply from the AC charger at address {start} (count {count})"
+                        ) from ex
+                    _LOGGER.debug(
+                        "AC charger did not answer at address %s (count %s) within %.1f s; asking again",
+                        start, count, wait,
+                    )
+                    retried = True
+                else:
+                    latency = time.perf_counter() - sent if connected else None
+                    if latency is not None:
+                        self.latencies.append(latency)
+                    self.update_replies += 1
+                    if retried:
+                        replies.recovered_reads += 1
+                    replies.record_reply(latency)
+                    return block
+
     async def async_recycle_locked(self, unit, address=None, count=None):
         if ((address is None and not unit.connected)
                 or time.monotonic() - self.last_reconnect < _RECONNECT_COOLDOWN):
@@ -221,7 +351,6 @@ class _EndpointPoll:
                         *self.endpoint, address, count)
 
     def diagnostics(self) -> dict:
-        samples = sorted(self.latencies)
         return {
             "endpoint": {"host": self.endpoint[0], "port": self.endpoint[1]},
             "requests": self.requests,
@@ -230,12 +359,7 @@ class _EndpointPoll:
             "successful_rereads": self.successful_rereads,
             "endpoint_stops": self.stops,
             "last_reconnect": self.last_reconnect_at,
-            "request_latency_seconds": {
-                "samples": len(samples),
-                "p50": samples[ceil(len(samples) * 0.5) - 1] if samples else None,
-                "p90": samples[ceil(len(samples) * 0.9) - 1] if samples else None,
-                "max": samples[-1] if samples else None,
-            },
+            "request_latency_seconds": _latency_summary(self.latencies),
         }
 
 # Entry setup retries share a pass; a complete HA restart starts a new pass
@@ -325,6 +449,8 @@ class SigenergyModbusHub:
             name: SigenergyACCharger(_acquire_unit(hass, config_entry, info, info[CONF_SLAVE_ID]))
             for name, info in self.ac_charger_connections.items()
         }
+        for charger in self._ac_chargers.values():
+            charger._group._charger_replies = _ChargerReplies()
         self._endpoint_polls: dict[tuple[str, int], _EndpointPoll] = {}
         for _role, info, group in self._all_groups():
             endpoint = (info[CONF_HOST], info[CONF_PORT])
@@ -353,12 +479,22 @@ class SigenergyModbusHub:
         for poll in self._endpoint_polls.values():
             poll.finish_update()
 
+    def reset_poll_progress(self) -> None:
+        """Discard saved reads on every link; capabilities are kept."""
+        for _role, _info, group in self._all_groups():
+            group.reset_poll_progress()
+
     def poll_endpoint_diagnostics(self) -> list[dict]:
         """Return request and recovery statistics for each configured link."""
         return [{**poll.diagnostics(), "commands": dict(poll.writes.counts),
                  "pending_commands": poll.writes.waiting,
                  "handed_off_commands": len(poll.writes.pending),
-                 "recent_commands": list(poll.writes.history)}
+                 "recent_commands": list(poll.writes.history),
+                 "ac_charger_replies": {
+                     name: charger._group._charger_replies.diagnostics()
+                     for name, charger in self._ac_chargers.items()
+                     if charger._group._endpoint_poll is poll
+                 }}
                 for poll in self._endpoint_polls.values()]
 
     def _reset_poll_progress(self, poll: _EndpointPoll) -> None:

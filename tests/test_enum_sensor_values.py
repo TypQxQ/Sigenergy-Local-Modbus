@@ -15,7 +15,9 @@ from test_enum_sensor_states import COMPONENT_PATH, _load_register_definitions
 # Explicit expectations protect external automation values from enum renames.
 EXPECTED_STATES = {
     "plant_grid_sensor_status": {0: "offline", 1: "online"},
-    "plant_on_off_grid_status": {0: "on_grid", 1: "off_grid_auto", 2: "off_grid_manual"},
+    "plant_on_off_grid_status": {
+        0: "on_grid", 1: "off_grid_auto", 2: "off_grid_manual", 3: "on_generator",
+    },
     "plant_running_state": {
         0: "standby", 1: "running", 2: "fault", 3: "shutdown", 7: "environmental_abnormality",
     },
@@ -71,12 +73,16 @@ def _sensor_type(definitions, source_text=None):
         def available(self):
             return self.coordinator.last_update_success
 
+        @property
+        def extra_state_attributes(self):
+            return None
+
     source = COMPONENT_PATH / "sensor.py"
     tree = ast.parse(source_text or source.read_text(encoding="utf-8"))
     cls = next(node for node in tree.body
                if isinstance(node, ast.ClassDef) and node.name == "SigenergySensor")
     methods = {"native_value", "_get_raw_value", "_decode_alarm_bits",
-               "_apply_energy_zero_guard", "_is_near_daily_reset"}
+               "_apply_energy_zero_guard", "_is_near_daily_reset", "extra_state_attributes"}
     cls.body = [node for node in cls.body
                 if isinstance(node, ast.FunctionDef) and node.name in methods]
     constants = [node for node in tree.body if isinstance(node, ast.Assign)
@@ -92,6 +98,7 @@ def _sensor_type(definitions, source_text=None):
         "unknown_alarm_value": importlib.import_module("sigen.alarm").unknown_alarm_value,
         "ENUM_SENSOR_STATES": definitions.ENUM_SENSOR_STATES,
         "ALARM_CODES": definitions.ALARM_CODES,
+        "ALARM_REGISTER_GROUPS": {}, "alarm_state_attributes": None,
         "RunningState": definitions.RunningState,
         "DCChargerRunningState": definitions.DCChargerRunningState,
         "DEVICE_TYPE_PLANT": "plant", "DEVICE_TYPE_INVERTER": "inverter",
@@ -150,6 +157,16 @@ class TestEnumSensorValues(unittest.TestCase):
                 with self.subTest(sensor=key, raw=raw):
                     entity, _values = self.sensor(key, raw)
                     self.assertIsNone(entity.native_value)
+
+    def test_unrecognized_value_is_shown_as_raw_value_attribute(self):
+        for key, states in EXPECTED_STATES.items():
+            with self.subTest(sensor=key):
+                entity, values = self.sensor(key, 65535)
+                self.assertEqual({"raw_value": 65535}, entity.extra_state_attributes)
+                values[key] = min(states)
+                self.assertIsNone(entity.extra_state_attributes)
+                values[key] = None
+                self.assertIsNone(entity.extra_state_attributes)
 
     def test_absent_coordinator_data_is_unknown(self):
         for key in EXPECTED_STATES:

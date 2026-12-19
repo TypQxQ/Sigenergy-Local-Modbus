@@ -270,7 +270,8 @@
         "state": {
           "on_grid": "Verkkokäyttö",
           "off_grid_auto": "Saarekekäyttö (automaattinen)",
-          "off_grid_manual": "Saarekekäyttö (manuaalinen)"
+          "off_grid_manual": "Saarekekäyttö (manuaalinen)",
+          "on_generator": "Generaattorikäyttö"
         },
         "name": "Verkkoyhteyden tila"
       },

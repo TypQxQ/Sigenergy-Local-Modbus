@@ -270,7 +270,8 @@
         "state": {
           "on_grid": "On Grid",
           "off_grid_auto": "Off Grid (Auto)",
-          "off_grid_manual": "Off Grid (Manual)"
+          "off_grid_manual": "Off Grid (Manual)",
+          "on_generator": "On Generator"
         },
         "name": "Grid connection status"
       },

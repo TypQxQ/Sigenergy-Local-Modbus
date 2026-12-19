@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, DecimalException, InvalidOperation
 import logging
 from time import monotonic
@@ -52,6 +52,8 @@ class EnergySample:
 @dataclass(frozen=True)
 class RecorderRestore:
     sample: EnergySample | None
+    # The counter has recorded energy, even if no sample could be read from it.
+    # Rows that only say unknown or unavailable are not recorded energy.
     has_history: bool
     queue_wait: float | None = None
     query_time: float | None = None
@@ -206,6 +208,8 @@ def _read_recorder_restore(hass, entity_id: str, cutoff: datetime,
     """Run in Recorder's executor; normally one indexed last-state query.
 
     Only a trailing unavailable/invalid record requires a bounded history read.
+    Long-term statistics are read only when neither that nor the snapshot has a
+    value: they are up to an hour old, but they are never purged.
     No post-start state is allowed to become this attempt's restore baseline.
     """
     from homeassistant.components.recorder.history import (
@@ -219,7 +223,9 @@ def _read_recorder_restore(hass, entity_id: str, cutoff: datetime,
             return RecorderRestore(candidate, True)
     if not latest:
         _LOGGER.debug("PV restore Recorder has no history for %s", entity_id)
-        return RecorderRestore(None, False)
+        if snapshot is not None:
+            return RecorderRestore(None, False)
+        return _read_statistics_restore(hass, entity_id, cutoff)
 
     rejection = _latest_state_rejection(latest[0], cutoff)
     if progress is not None:
@@ -239,20 +245,55 @@ def _read_recorder_restore(hass, entity_id: str, cutoff: datetime,
     candidates = [candidate for state in states
                   if state.last_updated < cutoff
                   and (candidate := sample_from_state(state)) is not None]
+    if not candidates and snapshot is None:
+        # A counter that stands still writes no new rows, so its last number can
+        # be older than the period above, or already purged.
+        result = _read_statistics_restore(hass, entity_id, cutoff)
+        return RecorderRestore(result.sample, result.has_history,
+                               latest_state_rejection=rejection)
     return RecorderRestore(max(candidates, key=lambda item: item.updated, default=None),
-                           bool(prior or states), latest_state_rejection=rejection)
+                           bool(candidates), latest_state_rejection=rejection)
+
+
+def _read_statistics_restore(hass, entity_id: str, cutoff: datetime) -> RecorderRestore:
+    """Read the counter's last hourly value from long-term statistics."""
+    from homeassistant.components.recorder.statistics import (
+        get_last_statistics, get_metadata,
+    )
+
+    rows = get_last_statistics(hass, 1, entity_id, False, {"state"}).get(entity_id)
+    if not rows:
+        _LOGGER.debug("PV restore found no long-term statistics for %s", entity_id)
+        return RecorderRestore(None, False)
+    # Statistics keep their own unit, which can differ from the sensor's.
+    metadata = get_metadata(hass, statistic_ids={entity_id}).get(entity_id)
+    unit = metadata[1].get("unit_of_measurement") if metadata else None
+    value = energy_in_kwh(rows[0].get("state"), unit)
+    # The start of the hour also keeps yesterday's last hour out of today.
+    start = datetime.fromtimestamp(rows[0]["start"], timezone.utc)
+    if value is None or start >= cutoff:
+        _LOGGER.debug("PV restore rejected long-term statistics for %s: "
+                      "invalid value or unit, or not from before the start", entity_id)
+        return RecorderRestore(None, True)
+    return RecorderRestore(EnergySample(value, start, "statistics"), True)
 
 
 def choose_restore(snapshot: EnergySample | None, recorder: RecorderRestore,
-                   had_snapshot: bool, cutoff: datetime, now: datetime,
+                   last_native: Decimal | None, cutoff: datetime, now: datetime,
                    daily: bool, *, entity_id: str | None = None) -> EnergySample:
-    """Use the newest valid sample, with the snapshot winning an exact tie."""
+    """Use the newest valid sample, with the snapshot winning an exact tie.
+
+    ``last_native`` is the kWh value the counter held at the last shutdown. It has
+    no reliable time when the sensor was unavailable then, so it can't outrank a
+    recorded state or be used for a daily counter. It is exact, while statistics
+    are hourly, so it goes before them.
+    """
     label = entity_id or "<unknown>"
     _LOGGER.debug(
         "PV restore candidates for %s: snapshot=%s, recorder=%s, cutoff=%s, "
-        "now=%s, daily=%s, had_snapshot=%s, recorder_has_history=%s; values in kWh",
+        "now=%s, daily=%s, last_native=%s, recorder_has_history=%s; values in kWh",
         label, snapshot, recorder.sample, cutoff.isoformat(), now.isoformat(),
-        daily, had_snapshot, recorder.has_history,
+        daily, last_native, recorder.has_history,
     )
     candidates = []
     for source, sample in (("recorder", recorder.sample), ("snapshot", snapshot)):
@@ -264,14 +305,22 @@ def choose_restore(snapshot: EnergySample | None, recorder: RecorderRestore,
                           source, label)
         else:
             candidates.append(sample)
+    if (not daily and last_native is not None and snapshot is None
+            and (not candidates or candidates[0].source == "statistics")):
+        _LOGGER.debug("PV restore decision for %s: last_native, %s kWh; "
+                      "no valid recorded state", label, last_native)
+        return EnergySample(last_native, cutoff, "last_native")
     if not candidates:
-        if had_snapshot or recorder.has_history:
+        # A daily counter without a value from today correctly starts at zero,
+        # but a snapshot dated after the startup means the clock has moved.
+        if snapshot is not None or (recorder.has_history and not daily):
             _LOGGER.debug("PV restore decision for %s: no valid existing data; refusing zero",
                           label)
             raise ValueError("Existing PV energy has no valid restore sample")
-        _LOGGER.debug("PV restore decision for %s: new_sensor, 0 kWh; no prior counter data",
-                      label)
-        return EnergySample(Decimal(0), now, "new_sensor")
+        source = "new_day" if recorder.has_history else "new_sensor"
+        _LOGGER.debug("PV restore decision for %s: %s, 0 kWh; no prior counter data",
+                      label, source)
+        return EnergySample(Decimal(0), now, source)
     sample = max(candidates, key=lambda item: (item.updated, item.source == "snapshot"))
     if daily and sample.updated.astimezone(now.tzinfo).date() < now.date():
         _LOGGER.debug(

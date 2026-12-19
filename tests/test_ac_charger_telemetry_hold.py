@@ -99,11 +99,13 @@ class TestAcChargerTelemetryHold(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(refresh.done())
                 self.assertEqual("charging", self.state_sensor.native_value)
                 self.assertEqual({}, self.coordinator.data["ac_chargers"]["EVAC"])
+                self.assertEqual(["EVAC"], self.coordinator.data["_ac_chargers_waiting"])
             finally:
                 release.set()
                 await refresh
 
         self.assertEqual("charging", self.state_sensor.native_value)
+        self.assertNotIn("_ac_chargers_waiting", self.coordinator.data)
         row = self.coordinator.data["ac_chargers"]["EVAC"]
         self.assertIsNone(row[STATE])
         self.assertEqual(6, row[CURRENT])

@@ -43,6 +43,7 @@ def sensor_class():
         "alarm_state_attributes": alarm.alarm_state_attributes,
         "SensorDeviceClass": SimpleNamespace(TIMESTAMP="timestamp"),
         "ALARM_CODES": ast.literal_eval(mappings),
+        "ENUM_SENSOR_STATES": {},
         "DEVICE_TYPE_PLANT": "plant", "DEVICE_TYPE_INVERTER": "inverter",
         "DEVICE_TYPE_AC_CHARGER": "ac_charger", "DEVICE_TYPE_DC_CHARGER": "dc_charger",
     }

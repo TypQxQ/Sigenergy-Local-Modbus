@@ -92,6 +92,8 @@ sensor or control does, when to use it, and which equipment it needs.
 ## Dashboards and tools
 
 - [Energy Flow Dashboard](Dashboards/energy_flow_gauge/readme.md)
+- [Sigenergy Flow Card](https://github.com/jyavenard/sigenergy-flow-card), a
+  power flow card similar to the mySigen app
 - [Energy Dashboard setup and sensor mapping](docs/ENERGY_DASHBOARD.md)
 - [Recorder advice](docs/USAGE.md#recorder-storage)
 - [Energy price and charging chart](Dashboards/nordpool_energy_chart/readme.md)

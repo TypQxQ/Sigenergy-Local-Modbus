@@ -270,7 +270,8 @@
         "state": {
           "on_grid": "Connesso alla rete",
           "off_grid_auto": "Fuori rete (automatico)",
-          "off_grid_manual": "Fuori rete (manuale)"
+          "off_grid_manual": "Fuori rete (manuale)",
+          "on_generator": "Su generatore"
         },
         "name": "Stato della connessione alla rete"
       },

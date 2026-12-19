@@ -270,7 +270,8 @@
         "state": {
           "on_grid": "Netgekoppeld",
           "off_grid_auto": "Eilandbedrijf (automatisch)",
-          "off_grid_manual": "Eilandbedrijf (handmatig)"
+          "off_grid_manual": "Eilandbedrijf (handmatig)",
+          "on_generator": "Op generator"
         },
         "name": "Status van de netverbinding"
       },

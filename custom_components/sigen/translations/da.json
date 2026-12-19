@@ -270,7 +270,8 @@
         "state": {
           "on_grid": "Tilsluttet elnettet",
           "off_grid_auto": "Ø-drift (automatisk)",
-          "off_grid_manual": "Ø-drift (manuel)"
+          "off_grid_manual": "Ø-drift (manuel)",
+          "on_generator": "Generatordrift"
         },
         "name": "Netforbindelsesstatus"
       },
