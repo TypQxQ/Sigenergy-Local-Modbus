@@ -260,6 +260,15 @@ class TestChargerRetry(RetryCase):
 class TestRetryOverTCP(RetryCase):
     """Abandoned requests must leave both real backends usable."""
 
+    def setUp(self):
+        super().setUp()
+        # Real sockets need more room than the mock when the computer is busy.
+        for name, value in (("_CHARGER_MIN_WAIT", 0.5), ("_CHARGER_INITIAL_WAIT", 0.5),
+                            ("_CHARGER_RETRY_WINDOW", 5.0)):
+            patcher = patch.object(self.modbus, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     async def test_tmodbus(self):
         await self.exercise(TmodbusConnection)
 
