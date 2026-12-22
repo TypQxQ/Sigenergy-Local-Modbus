@@ -270,7 +270,8 @@
         "state": {
           "on_grid": "Połączono z siecią",
           "off_grid_auto": "Praca wyspowa (automatyczna)",
-          "off_grid_manual": "Praca wyspowa (ręczna)"
+          "off_grid_manual": "Praca wyspowa (ręczna)",
+          "on_generator": "Zasilanie z generatora"
         },
         "name": "Stan połączenia z siecią"
       },

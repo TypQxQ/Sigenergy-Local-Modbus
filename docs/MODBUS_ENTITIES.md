@@ -418,8 +418,11 @@ import and negative for export. Battery power is positive during charging
 and negative during discharging.
 
 In automation conditions, **Grid connection status** uses `on_grid`,
-`off_grid_auto` and `off_grid_manual`. Treat `unavailable` as loss of a
-usable reading.
+`off_grid_auto`, `off_grid_manual` and `on_generator`. `on_generator` is not
+in Sigenergy's documentation; it has been seen while a generator on the
+Gateway supplies the plant. Treat `unavailable` as loss of a usable reading.
+If the system reports another value, the state is `unknown` and the
+`raw_value` attribute shows the number.
 
 <details>
 <summary>Power flows and electrical measurements · 34</summary>

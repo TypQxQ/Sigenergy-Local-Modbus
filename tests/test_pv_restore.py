@@ -30,9 +30,41 @@ def state(value, at=NOW, unit="kWh"):
 
 
 class RestoreSelectionTests(unittest.TestCase):
-    def choose(self, snapshot, recorder, *, daily=False, now=NOW, had_snapshot=True):
-        return pv.choose_restore(snapshot, pv.RecorderRestore(recorder, recorder is not None),
-                                 had_snapshot, NOW, now, daily)
+    def choose(self, snapshot, recorder, *, daily=False, now=NOW, last_native=None,
+               has_history=None):
+        if has_history is None:
+            has_history = recorder is not None
+        return pv.choose_restore(snapshot, pv.RecorderRestore(recorder, has_history),
+                                 last_native, NOW, now, daily)
+
+    def test_last_native_value_is_used_before_hourly_statistics(self):
+        hourly = pv.EnergySample(Decimal(90), NOW - timedelta(days=5), "statistics")
+        for recorded in (None, hourly):
+            with self.subTest(recorded=recorded):
+                result = self.choose(None, recorded, last_native=Decimal(100))
+                self.assertEqual(Decimal(100), result.value)
+                self.assertEqual("last_native", result.source)
+
+    def test_undated_native_value_never_outranks_a_recorded_state(self):
+        recorded = pv.sample_from_state(state(101, NOW - timedelta(minutes=1)))
+        self.assertEqual(Decimal(101),
+                         self.choose(None, recorded, last_native=Decimal(100)).value)
+
+    def test_undated_native_value_is_not_used_for_a_daily_counter(self):
+        result = self.choose(None, None, last_native=Decimal(12), daily=True)
+        self.assertEqual(Decimal(0), result.value)
+
+    def test_unreadable_energy_history_blocks_zero_only_for_lifetime_counters(self):
+        with self.assertRaises(ValueError):
+            self.choose(None, None, has_history=True)
+        result = self.choose(None, None, has_history=True, daily=True)
+        self.assertEqual((Decimal(0), "new_day"), (result.value, result.source))
+
+    def test_snapshot_dated_after_startup_never_becomes_zero_or_an_older_value(self):
+        snapshot = pv.snapshot_sample(None, state(12, NOW + timedelta(seconds=1)))
+        for daily in (False, True):
+            with self.subTest(daily=daily), self.assertRaises(ValueError):
+                self.choose(snapshot, None, daily=daily, last_native=Decimal(12))
 
     def test_observed_older_snapshot_is_replaced_by_latest_recorder_value(self):
         snapshot = pv.snapshot_sample(None, state("12.471733", NOW - timedelta(minutes=7)))
@@ -86,16 +118,14 @@ class RestoreSelectionTests(unittest.TestCase):
     def test_day_boundary_uses_ha_timezone_instead_of_utc_date(self):
         cutoff = datetime(2026, 10, 17, 22, 5, tzinfo=UTC)
         previous = pv.sample_from_state(state(12, cutoff - timedelta(minutes=10)))
-        result = pv.choose_restore(None, pv.RecorderRestore(previous, True), False, cutoff,
+        result = pv.choose_restore(None, pv.RecorderRestore(previous, True), None, cutoff,
                                    cutoff.astimezone(ZoneInfo("Europe/Stockholm")), True)
         self.assertEqual(Decimal(0), result.value)
 
     def test_existing_invalid_data_requires_retry_but_new_installation_can_start_zero(self):
         with self.assertRaises(ValueError):
-            self.choose(None, None)
-        with self.assertRaises(ValueError):
-            pv.choose_restore(None, pv.RecorderRestore(None, True), False, NOW, NOW, False)
-        self.assertEqual(Decimal(0), self.choose(None, None, had_snapshot=False).value)
+            self.choose(None, None, has_history=True)
+        self.assertEqual(Decimal(0), self.choose(None, None).value)
 
     def test_future_snapshot_cannot_be_used_as_startup_baseline(self):
         future = pv.snapshot_sample(None, state(12, NOW + timedelta(seconds=1)))
@@ -141,7 +171,7 @@ class RestoreSelectionTests(unittest.TestCase):
 
     def test_debug_distinguishes_new_counter_new_day_and_invalid_existing_data(self):
         with self.assertLogs(pv._LOGGER, level="DEBUG") as logs:
-            self.choose(None, None, had_snapshot=False)
+            self.choose(None, None)
             self.choose(None, pv.sample_from_state(state(12, NOW - timedelta(days=1))), daily=True)
             with self.assertRaises(ValueError):
                 self.choose(pv.snapshot_sample(None, state(12, NOW + timedelta(seconds=1))), None)
@@ -156,6 +186,7 @@ class RecorderQueryTests(unittest.TestCase):
         self.entity_id = "sensor.pv_energy"
         self.last, self.period = [], []
         self.period_calls = []
+        self.statistics, self.statistics_unit, self.statistics_calls = [], "kWh", []
         module = ModuleType("homeassistant.components.recorder.history")
 
         def last_state(hass, count, entity_id):
@@ -173,7 +204,22 @@ class RecorderQueryTests(unittest.TestCase):
 
         module.get_last_state_changes = last_state
         module.state_changes_during_period = period
-        self.patch = patch.dict(sys.modules, {module.__name__: module})
+        statistics = ModuleType("homeassistant.components.recorder.statistics")
+
+        def last_statistics(hass, count, statistic_id, convert_units, types):
+            self.assertIs(self.hass, hass)
+            self.assertEqual((1, self.entity_id, {"state"}), (count, statistic_id, types))
+            self.assertFalse(convert_units, "the unit must match the metadata")
+            self.statistics_calls.append(statistic_id)
+            return {statistic_id: self.statistics} if self.statistics else {}
+
+        def metadata(hass, *, statistic_ids):
+            return {self.entity_id: (7, {"unit_of_measurement": self.statistics_unit})}
+
+        statistics.get_last_statistics = last_statistics
+        statistics.get_metadata = metadata
+        self.patch = patch.dict(sys.modules, {module.__name__: module,
+                                              statistics.__name__: statistics})
         self.patch.start()
         self.addCleanup(self.patch.stop)
 
@@ -184,6 +230,53 @@ class RecorderQueryTests(unittest.TestCase):
         self.last = [state(12, NOW - timedelta(seconds=1))]
         self.assertEqual(Decimal(12), self.read().sample.value)
         self.assertEqual([], self.period_calls)
+        self.assertEqual([], self.statistics_calls)
+
+    def hour(self, value, start):
+        return {"start": start.timestamp(), "end": start.timestamp() + 3600, "state": value}
+
+    def test_counter_unavailable_longer_than_two_days_is_restored_from_statistics(self):
+        # The last number is older than the bounded history read (#553).
+        start = NOW.replace(minute=0) - timedelta(days=9)
+        self.last = [state("unavailable", NOW - timedelta(days=3))]
+        self.statistics = [self.hour(6.333170, start)]
+        self.statistics_unit = "MWh"
+        result = self.read()
+        self.assertEqual(Decimal("6333.170"), result.sample.value)
+        self.assertEqual(start, result.sample.updated)
+        self.assertEqual("statistics", result.sample.source)
+        self.assertEqual(["unavailable_state"], result.latest_state_rejection["reasons"])
+
+    def test_purged_counter_is_restored_from_statistics(self):
+        self.statistics = [self.hour(0.0, NOW.replace(minute=0) - timedelta(days=30))]
+        self.assertEqual(Decimal(0), self.read().sample.value)
+        self.assertEqual([], self.period_calls)
+
+    def test_statistics_are_not_read_when_a_snapshot_or_state_has_the_value(self):
+        snapshot = pv.snapshot_sample(None, state(10, NOW - timedelta(minutes=3)))
+        self.last = []
+        self.read(snapshot)
+        self.last = [state("unavailable", NOW - timedelta(seconds=1))]
+        self.read(snapshot)
+        self.period = [state(12, NOW - timedelta(minutes=1))]
+        self.read()
+        self.assertEqual([], self.statistics_calls)
+
+    def test_unusable_statistics_are_still_evidence_of_recorded_energy(self):
+        hour = NOW.replace(minute=0) - timedelta(days=9)
+        for row, unit in ((self.hour(None, hour), "kWh"), (self.hour(12, hour), "unknown-unit"),
+                          (self.hour(12, NOW), "kWh")):
+            with self.subTest(row=row, unit=unit):
+                self.statistics, self.statistics_unit = [row], unit
+                result = self.read()
+                self.assertIsNone(result.sample)
+                self.assertTrue(result.has_history)
+
+    def test_yesterdays_last_hour_does_not_count_as_today_for_a_daily_counter(self):
+        midnight = NOW.replace(hour=0, minute=0)
+        self.statistics = [self.hour(12, midnight - timedelta(hours=1))]
+        result = pv.choose_restore(None, self.read(), None, NOW, NOW, True)
+        self.assertEqual((Decimal(0), "new_day"), (result.value, result.source))
 
     def test_trailing_unavailable_finds_latest_valid_state_before_fixed_cutoff(self):
         snapshot = pv.snapshot_sample(None, state(10, NOW - timedelta(minutes=3)))
@@ -200,9 +293,13 @@ class RecorderQueryTests(unittest.TestCase):
         self.assertIsNone(result.sample)
         self.assertFalse(result.has_history)
 
-    def test_old_unavailable_record_is_not_misclassified_as_new_installation(self):
+    def test_rows_without_a_number_are_not_evidence_of_recorded_energy(self):
         self.last = [state("unavailable", NOW - timedelta(seconds=1))]
-        self.assertTrue(self.read().has_history)
+        self.period = [state("unknown", NOW - timedelta(minutes=1)), self.last[0]]
+        result = self.read()
+        self.assertIsNone(result.sample)
+        self.assertFalse(result.has_history)
+        self.assertEqual([self.entity_id], self.statistics_calls)
 
     def test_queue_wait_and_query_time_are_measured_independently(self):
         self.last = [state(12, NOW - timedelta(seconds=1))]
@@ -358,7 +455,8 @@ class EntityRestoreTests(unittest.IsolatedAsyncioTestCase):
             "LOG_THIS_ENTITY": [], "_POWER_TO_KILO_WATT": {"kW": Decimal(1)},
             "_ENERGY_TO_KILO_WATT_HOUR": pv.ENERGY_TO_KWH,
             "_PV_INTEGRATOR_KEYS": {"pv_string_daily_energy", "pv_string_accumulated_energy"},
-            "_PV_RESTORE_TIMEOUT": 0, "_PV_RESTORE_RETRY": 60,
+            "_PV_RESTORE_TIMEOUT": 0, "_PV_RESTORE_RETRY": 60, "_PV_RESTORE_WARNINGS": 3,
+            "logging": logging,
             "choose_restore": pv.choose_restore, "snapshot_sample": pv.snapshot_sample,
             "energy_in_kwh": pv.energy_in_kwh, "read_recorder_restore": object(),
             "RecorderJobProgress": pv.RecorderJobProgress,
@@ -478,14 +576,56 @@ class EntityRestoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([], self.executor_calls)
         self.assertEqual({}, self.config_updates[0]["data"]["values_to_init"])
 
-    async def test_existing_registry_entry_without_restore_data_remains_unknown(self):
-        self.native = self.saved = None
+    async def test_existing_counter_without_recorded_energy_starts_at_zero(self):
+        self.native = None
+        self.recorded = pv.RecorderRestore(None, False)
+        for daily in (False, True):
+            for saved in (None, state("unknown")):
+                with self.subTest(daily=daily, saved=saved):
+                    self.saved = saved
+                    self.listeners.clear()
+                    entity = self.entity(daily)
+                    await entity.async_added_to_hass()
+                    self.assertEqual(Decimal(0), entity.native_value)
+                    self.assertEqual(1, len(self.listeners))
+                    self.assertFalse(entity._pv_restore_pending)
+
+    async def test_value_held_while_unavailable_at_shutdown_is_restored(self):
+        self.saved = state("unavailable")
+        self.native = SimpleNamespace(native_value=Decimal("6333.17"),
+                                      native_unit_of_measurement="kWh")
         self.recorded = pv.RecorderRestore(None, False)
         entity = self.entity()
         await entity.async_added_to_hass()
-        self.assertIsNone(entity.native_value)
-        self.assertEqual([], self.listeners)
-        self.assertEqual(60, self.timers[0].delay)
+        self.assertEqual(Decimal("6333.17"), entity.native_value)
+        row = self.coordinator.pv_restore_states[entity.entity_id]
+        self.assertEqual("last_native", row["source"])
+
+    async def test_statistics_restore_starts_the_integration(self):
+        self.saved = state("unknown")
+        self.recorded = pv.RecorderRestore(
+            pv.EnergySample(Decimal("6333.17"), NOW - timedelta(days=9), "statistics"), True)
+        entity = self.entity()
+        await entity.async_added_to_hass()
+        self.assertEqual(Decimal("6333.17"), entity.native_value)
+        self.assertEqual(1, len(self.listeners))
+        row = self.coordinator.pv_restore_states[entity.entity_id]
+        self.assertEqual("statistics", row["source"])
+
+    async def test_only_the_first_three_failures_are_warnings_but_retries_continue(self):
+        self.worker_error = OSError("database not ready")
+        entity = self.entity()
+        with self.assertLogs(self.namespace["_LOGGER"], level="DEBUG") as logs:
+            await entity.async_added_to_hass()
+            for _ in range(4):
+                self.timers[-1].callback(self.now)
+                await asyncio.gather(*self.tasks)
+        levels = [row.levelno for row in logs.records if "energy restore" in row.getMessage()]
+        self.assertEqual([logging.WARNING] * 3 + [logging.DEBUG] * 2, levels)
+        self.worker_error = None
+        self.timers[-1].callback(self.now)
+        await asyncio.gather(*self.tasks)
+        self.assertEqual(Decimal("12.500856"), entity.native_value)
 
     async def test_genuinely_new_registry_counter_starts_at_zero(self):
         self.native = self.saved = None

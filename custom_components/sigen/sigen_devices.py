@@ -62,7 +62,7 @@ from .sigen_components import (
 )
 
 if TYPE_CHECKING:
-    from .modbus import _EndpointPoll
+    from .modbus import _ChargerReplies, _EndpointPoll
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -167,6 +167,8 @@ class _ComponentGroup:
         self._endpoint_writes = _EndpointWrites()
         self._write_allowed = lambda: True
         self._endpoint_poll: _EndpointPoll | None = None
+        # Set for AC chargers only: short learned waits with quick retries.
+        self._charger_replies: _ChargerReplies | None = None
         self.poll_write_restarts = 0
         self.poll_write_recoveries = 0
         self.poll_write_recovery_failures = 0
@@ -780,6 +782,9 @@ class _ComponentGroup:
                 try:
                     if poll is None:
                         block = await self._async_serial_read(read, start, count)
+                    elif self._charger_replies is not None:
+                        block = await poll.async_read_charger(
+                            unit, read, start, count, update, is_current, self._charger_replies)
                     else:
                         block = await poll.async_read(unit, read, start, count, update, is_current, is_waiting)
                 except EndpointStopped:

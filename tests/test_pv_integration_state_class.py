@@ -92,7 +92,7 @@ class TestPVIntegrationStateClass(unittest.TestCase):
 
         self.assertEqual(
             {
-                "pv_string_accumulated_energy": "TOTAL",
+                "pv_string_accumulated_energy": "TOTAL_INCREASING",
                 "pv_string_daily_energy": "TOTAL_INCREASING",
             },
             state_classes,
