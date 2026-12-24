@@ -338,6 +338,18 @@ class TestChargerWrites(RetryCase):
         self.assertEqual(["confirmed_after_resend"], self.outcomes())
         self.assertEqual(1, self.replies.confirmed_after_resend)
 
+    async def test_answered_resend_counts_as_done_without_another_readback(self):
+        async def write(address, value):
+            self.events.append(("write", value))
+            if len([e for e in self.events if e[0] == "write"]) == 1:
+                await asyncio.Event().wait()
+            self.unit.holding[address] = value
+        with patch.object(self.unit, "write_register", write), self.readbacks():
+            await self.charger.async_write("current", 16)
+        self.assertEqual([("write", 16), ("read", 500), ("write", 16)], self.events)
+        self.assertEqual(["acknowledged_after_resend"], self.outcomes())
+        self.assertEqual(1, self.replies.confirmed_after_resend)
+
     async def test_value_kept_after_two_writes_fails_without_a_third(self):
         with self.charger_writes(), self.readbacks():
             with self.assertRaises(self.lifecycle.CommandRejected) as caught:

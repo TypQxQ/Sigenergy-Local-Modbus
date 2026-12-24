@@ -20,7 +20,8 @@ CHARGER_WRITE_MIN_WAIT = 2.0
 CHARGER_READBACK_WINDOW = 7.0
 #: Outcomes where the device has the written value.
 ACKNOWLEDGED_OUTCOMES = frozenset(
-    {"acknowledged", "confirmed_by_readback", "confirmed_after_resend"})
+    {"acknowledged", "confirmed_by_readback", "acknowledged_after_resend",
+     "confirmed_after_resend"})
 
 
 class CommandRejected(Exception):
@@ -120,7 +121,10 @@ class WriteAdmission:
             if not is_newest() or not may_resend():
                 return "outcome_unknown", lost
             _LOGGER.info("AC charger kept its old %s after a lost write; sending it once more", register)
-            await self._charger_write(replies, component, register, value)
+            if await self._charger_write(replies, component, register, value):
+                # A normal reply is the same success as for a first write.
+                replies.confirmed_after_resend += 1
+                return "acknowledged_after_resend", None
         match = await self._charger_readback(replies, component, register, value, is_newest)
         if match:
             replies.confirmed_after_resend += 1
