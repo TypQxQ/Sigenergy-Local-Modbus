@@ -1853,6 +1853,9 @@
     "command_unknown": {
       "message": "Skrivningens resultat är okänt. Den kan ha nått enheten. Inget automatiskt återförsök gjordes."
     },
+    "command_not_applied": {
+      "message": "Laddaren tillämpade inte värdet. Det skickades två gånger, och laddaren rapporterar fortfarande det gamla värdet."
+    },
     "command_unconfirmed": {
       "message": "Skrivningen kvitterades, men kunde inte bekräftas med en ny matchande avläsning."
     },

@@ -30,6 +30,11 @@ class Commands(Component):
     limit = gauge(400, 1.0, writable=True)
 
 
+class ChargerParameters(Component):
+    register_space = "holding"
+    current = gauge(500, 1.0, writable=True)
+
+
 class TestLearnedWait(TestCase):
     def setUp(self):
         self.modbus = _load_sigen_module("modbus")
@@ -81,6 +86,8 @@ class TestLearnedWait(TestCase):
         self.assertEqual({
             "requests": 0, "timeouts": 0, "recovered_reads": 0, "failed_reads": 0,
             "reply_wait_seconds": 1.5,
+            "write_requests": 0, "write_timeouts": 0, "confirmed_by_readback": 0,
+            "confirmed_after_resend": 0, "not_applied": 0, "write_reply_wait_seconds": 2.0,
             "reply_latency_seconds": {"samples": 10, "p50": 0.04, "p90": 0.04, "max": 0.04},
         }, self.replies.diagnostics())
 
@@ -255,6 +262,145 @@ class TestChargerRetry(RetryCase):
               patch.object(self.unit, "read_input_registers", read)):
             self.assertEqual({"first": 1, "last": 2}, await self.charger.async_update())
         self.assertEqual((0, 1), (self.replies.timeouts, len(self.replies.latencies)))
+
+
+class TestChargerWrites(RetryCase):
+    """A lost charger write frees the link quickly and is checked by reading it back."""
+
+    def setUp(self):
+        super().setUp()
+        import sys
+        self.lifecycle = sys.modules[self.devices._EndpointWrites.__module__]
+        for name, value in (("CHARGER_WRITE_MIN_WAIT", 0.05), ("CHARGER_READBACK_WINDOW", 0.2)):
+            patcher = patch.object(self.lifecycle, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.endpoint = self.modbus._EndpointPoll(("10.12.0.9", 502), self.devices._EndpointWrites())
+        self.connection = connection = MockModbusConnection()
+        self.unit = connection.for_unit(2)
+        self.unit.load_raw({"holding": {500: 10}})
+        self.plant_unit = connection.for_unit(247)
+        self.replies = self.modbus._ChargerReplies()
+        for _ in range(10):
+            self.replies.record_reply(0.001)
+        self.charger = self.make_group(self.endpoint, self.unit, ChargerParameters, self.replies)
+        self.plant = self.make_group(self.endpoint, self.plant_unit, Plant)
+        self.events = []
+        self.disconnect = AsyncMock()
+        for patcher in (patch.object(self.unit, "disconnect", self.disconnect),
+                        patch.object(self.plant_unit, "disconnect", self.disconnect)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    async def asyncSetUp(self):
+        await self.connection.connect()
+
+    def charger_writes(self, *applied, reply=False):
+        """Lose the reply to every charger write; apply only the listed attempts."""
+        async def write(address, value):
+            self.events.append(("write", value))
+            attempt = len([e for e in self.events if e[0] == "write"])
+            if attempt in applied:
+                self.unit.holding[address] = value
+            if not reply:
+                await asyncio.Event().wait()
+        return patch.object(self.unit, "write_register", write)
+
+    def readbacks(self, silent=False):
+        read = self.unit.read_holding_registers
+
+        async def readback(address, count):
+            self.events.append(("read", address))
+            if silent:
+                await asyncio.Event().wait()
+            return await read(address, count)
+        return patch.object(self.unit, "read_holding_registers", readback)
+
+    def outcomes(self):
+        return [row["outcome"] for row in self.endpoint.writes.history]
+
+    async def test_applied_write_is_confirmed_by_reading_it_back(self):
+        with self.charger_writes(1), self.readbacks():
+            await self.charger.async_write("current", 16)
+        self.assertEqual([("write", 16), ("read", 500)], self.events)
+        self.assertEqual(["confirmed_by_readback"], self.outcomes())
+        self.disconnect.assert_not_awaited()
+        self.assertEqual((1, 1, 1), (self.replies.write_requests, self.replies.write_timeouts,
+                                     self.replies.confirmed_by_readback))
+
+    async def test_old_value_is_written_once_more(self):
+        with self.charger_writes(2), self.readbacks():
+            await self.charger.async_write("current", 16)
+        self.assertEqual([("write", 16), ("read", 500), ("write", 16), ("read", 500)], self.events)
+        self.assertEqual(["confirmed_after_resend"], self.outcomes())
+        self.assertEqual(1, self.replies.confirmed_after_resend)
+
+    async def test_value_kept_after_two_writes_fails_without_a_third(self):
+        with self.charger_writes(), self.readbacks():
+            with self.assertRaises(self.lifecycle.CommandRejected) as caught:
+                await self.charger.async_write("current", 16)
+        self.assertEqual("command_not_applied", caught.exception.translation_key)
+        self.assertEqual(2, len([e for e in self.events if e[0] == "write"]))
+        self.assertEqual(["not_applied"], self.outcomes())
+        self.assertEqual(1, self.replies.not_applied)
+        self.disconnect.assert_not_awaited()
+
+    async def test_silent_readback_leaves_the_outcome_unknown(self):
+        with self.charger_writes(1), self.readbacks(silent=True):
+            with self.assertRaises(ModbusTimeoutError):
+                await self.charger.async_write("current", 16)
+        self.assertEqual(1, len([e for e in self.events if e[0] == "write"]))
+        self.assertGreaterEqual(len([e for e in self.events if e[0] == "read"]), 2)
+        self.assertEqual(["outcome_unknown"], self.outcomes())
+        self.disconnect.assert_not_awaited()
+
+    async def test_write_only_register_is_not_read_back(self):
+        with self.charger_writes(1), self.readbacks():
+            with self.assertRaises(ModbusTimeoutError):
+                await self.charger.async_write("limit", 1)
+        self.assertEqual([("write", 1)], self.events)
+        self.assertEqual(["outcome_unknown"], self.outcomes())
+        self.disconnect.assert_not_awaited()
+
+    async def test_answered_write_is_not_read_back(self):
+        with self.charger_writes(1, reply=True), self.readbacks():
+            await self.charger.async_write("current", 16)
+        self.assertEqual([("write", 16)], self.events)
+        self.assertEqual(["acknowledged"], self.outcomes())
+        self.assertEqual(11, len(self.replies.latencies))
+
+    async def test_queued_command_goes_before_the_readback(self):
+        async def plant_write(register, value):
+            self.events.append(("plant", value))
+
+        with (self.charger_writes(1), self.readbacks(),
+              patch.object(self.plant._commands["commands"], "write", plant_write)):
+            charger = asyncio.create_task(self.charger.async_write("current", 16))
+            while not self.events:
+                await asyncio.sleep(0)
+            await self.plant.async_write("limit", 4)
+            await charger
+        self.assertEqual([("write", 16), ("plant", 4), ("read", 500)], self.events)
+        self.assertEqual(["confirmed_by_readback", "acknowledged"],
+                         sorted(self.outcomes(), key=lambda o: o != "confirmed_by_readback"))
+
+    async def test_newer_command_for_the_register_is_never_overwritten(self):
+        with self.charger_writes(), self.readbacks(silent=True):
+            first = asyncio.create_task(self.charger.async_write("current", 16))
+            while not self.events:
+                await asyncio.sleep(0)
+            second = asyncio.create_task(self.charger.async_write("current", 20))
+            results = await asyncio.gather(first, second, return_exceptions=True)
+        self.assertEqual([16, 20], [value for kind, value in self.events if kind == "write"])
+        self.assertTrue(all(isinstance(r, ModbusTimeoutError) for r in results))
+
+    async def test_plant_write_timeout_still_recycles_the_link(self):
+        with patch.object(self.plant._commands["commands"], "write",
+                          side_effect=ModbusTimeoutError("no reply")):
+            with self.assertRaises(ModbusTimeoutError):
+                await self.plant.async_write("limit", 4)
+        self.disconnect.assert_awaited_once()
+        self.assertEqual(0, self.replies.write_requests)
 
 
 class TestRetryOverTCP(RetryCase):

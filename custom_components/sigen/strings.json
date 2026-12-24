@@ -1853,6 +1853,9 @@
     "command_unknown": {
       "message": "The write outcome is unknown. It may have reached the device. No automatic retry was made."
     },
+    "command_not_applied": {
+      "message": "The AC charger did not apply the value. It was sent twice, and the charger still reports the old value."
+    },
     "command_unconfirmed": {
       "message": "The write was acknowledged, but a fresh matching reading could not be confirmed."
     },

@@ -1841,6 +1841,7 @@
     "command_expired": {"message": "Il comando è scaduto. La scrittura non è stata inviata."},
     "command_invalidated": {"message": "Il comando non è più valido. La scrittura non è stata inviata."},
     "command_unknown": {"message": "L’esito è sconosciuto. La scrittura potrebbe aver raggiunto il dispositivo. Nessun nuovo tentativo automatico."},
+    "command_not_applied": {"message": "Il caricatore non ha applicato il valore. È stato inviato due volte e il caricatore indica ancora il valore precedente."},
     "command_unconfirmed": {"message": "La scrittura è stata confermata, ma non una nuova lettura corrispondente."},
     "command_read_only": {"message": "Le scritture sono disabilitate in modalità di sola lettura."},
     "command_ems_busy": {"message": "Troppi comandi EMS sono attivi. La scrittura non è stata inviata."},

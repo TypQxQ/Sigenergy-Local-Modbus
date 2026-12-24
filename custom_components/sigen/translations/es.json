@@ -1841,6 +1841,7 @@
     "command_expired": {"message": "La orden caducó. No se envió la escritura."},
     "command_invalidated": {"message": "La orden ya no es válida. No se envió la escritura."},
     "command_unknown": {"message": "El resultado es desconocido. La escritura puede haber llegado al dispositivo. No se reintentó automáticamente."},
+    "command_not_applied": {"message": "El cargador no aplicó el valor. Se envió dos veces y el cargador sigue indicando el valor anterior."},
     "command_unconfirmed": {"message": "La escritura fue reconocida, pero no se confirmó una nueva lectura coincidente."},
     "command_read_only": {"message": "Las escrituras están desactivadas en modo de solo lectura."},
     "command_ems_busy": {"message": "Hay demasiadas órdenes EMS activas. No se envió la escritura."},

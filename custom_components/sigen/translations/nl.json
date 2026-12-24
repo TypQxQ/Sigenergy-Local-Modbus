@@ -1841,6 +1841,7 @@
     "command_expired": {"message": "De opdracht is verlopen. De schrijfactie is niet verzonden."},
     "command_invalidated": {"message": "De opdracht is niet meer geldig. De schrijfactie is niet verzonden."},
     "command_unknown": {"message": "Het resultaat is onbekend. De schrijfactie kan het apparaat hebben bereikt. Geen automatische nieuwe poging."},
+    "command_not_applied": {"message": "De lader heeft de waarde niet overgenomen. Deze is twee keer verzonden en de lader meldt nog steeds de oude waarde."},
     "command_unconfirmed": {"message": "De schrijfactie is bevestigd, maar geen nieuwe overeenkomende uitlezing."},
     "command_read_only": {"message": "Schrijven is uitgeschakeld in de alleen-lezenmodus."},
     "command_ems_busy": {"message": "Er zijn te veel EMS-opdrachten actief. De schrijfactie is niet verzonden."},

@@ -1853,6 +1853,9 @@
     "command_unknown": {
       "message": "Skrivningens resultat er ukendt. Den kan have nået enheden. Ingen automatisk gentagelse blev foretaget."
     },
+    "command_not_applied": {
+      "message": "Opladeren anvendte ikke værdien. Den blev sendt to gange, og opladeren melder stadig den gamle værdi."
+    },
     "command_unconfirmed": {
       "message": "Skrivningen blev kvitteret, men kunne ikke bekræftes med en ny tilsvarende aflæsning."
     },
