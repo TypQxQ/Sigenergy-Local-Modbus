@@ -305,12 +305,16 @@ class TestChargerWrites(RetryCase):
                 await asyncio.Event().wait()
         return patch.object(self.unit, "write_register", write)
 
-    def readbacks(self, silent=False):
+    def readbacks(self, silent=False, answered=None, during=None):
+        """Serve readbacks; after `answered` of them, go silent."""
         read = self.unit.read_holding_registers
 
         async def readback(address, count):
             self.events.append(("read", address))
-            if silent:
+            if during is not None:
+                during()
+            reads = len([e for e in self.events if e[0] == "read"])
+            if silent or (answered is not None and reads > answered):
                 await asyncio.Event().wait()
             return await read(address, count)
         return patch.object(self.unit, "read_holding_registers", readback)
@@ -392,6 +396,32 @@ class TestChargerWrites(RetryCase):
             results = await asyncio.gather(first, second, return_exceptions=True)
         self.assertEqual([16, 20], [value for kind, value in self.events if kind == "write"])
         self.assertTrue(all(isinstance(r, ModbusTimeoutError) for r in results))
+
+    async def test_silent_readback_after_resend_says_it_was_resent(self):
+        with self.charger_writes(), self.readbacks(answered=1):
+            with self.assertRaises(self.lifecycle.CommandRejected) as caught:
+                await self.charger.async_write("current", 16)
+        self.assertEqual("command_unknown_after_resend", caught.exception.translation_key)
+        self.assertEqual(2, len([e for e in self.events if e[0] == "write"]))
+        self.assertEqual(["outcome_unknown_after_resend"], self.outcomes())
+
+    async def test_retired_command_is_not_resent(self):
+        def retire():
+            self.charger._command_epoch = getattr(self.charger, "_command_epoch", 0) + 1
+        with self.charger_writes(), self.readbacks(during=retire):
+            with self.assertRaises(ModbusTimeoutError):
+                await self.charger.async_write("current", 16)
+        self.assertEqual(1, len([e for e in self.events if e[0] == "write"]))
+        self.assertEqual(["outcome_unknown"], self.outcomes())
+
+    async def test_rejected_charger_write_is_recorded_as_rejected(self):
+        from modbus_connection.exceptions import ModbusExceptionError
+        with patch.object(self.unit, "write_register",
+                          side_effect=ModbusExceptionError.from_code(2, "illegal address")):
+            with self.assertRaises(ModbusExceptionError):
+                await self.charger.async_write("current", 16)
+        self.assertEqual(["device_rejected"], self.outcomes())
+        self.disconnect.assert_not_awaited()
 
     async def test_plant_write_timeout_still_recycles_the_link(self):
         with patch.object(self.plant._commands["commands"], "write",

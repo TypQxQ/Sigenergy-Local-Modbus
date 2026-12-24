@@ -1842,6 +1842,7 @@
     "command_invalidated": {"message": "Der Befehl ist nicht mehr gültig. Er wurde nicht gesendet."},
     "command_unknown": {"message": "Das Ergebnis ist unbekannt. Der Befehl könnte das Gerät erreicht haben. Keine automatische Wiederholung."},
     "command_not_applied": {"message": "Das AC-Ladegerät hat den Wert nicht übernommen. Er wurde zweimal gesendet, und es meldet weiterhin den alten Wert."},
+    "command_unknown_after_resend": {"message": "Das Ergebnis ist unbekannt. Das AC-Ladegerät hat weder auf den Befehl noch auf eine automatische Wiederholung geantwortet, und der Wert konnte nicht zurückgelesen werden."},
     "command_unconfirmed": {"message": "Der Schreibbefehl wurde quittiert, aber kein neuer passender Messwert bestätigt."},
     "command_read_only": {"message": "Schreibzugriffe sind im schreibgeschützten Modus deaktiviert."},
     "command_ems_busy": {"message": "Zu viele EMS-Befehle sind aktiv. Der Schreibbefehl wurde nicht gesendet."},

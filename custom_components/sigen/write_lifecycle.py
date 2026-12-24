@@ -77,17 +77,22 @@ class WriteAdmission:
         wait = max(replies.wait, CHARGER_WRITE_MIN_WAIT) if connected else None
         replies.write_requests += 1
         sent = time.perf_counter()
+        from modbus_connection.exceptions import ModbusExceptionError
         try:
             async with asyncio.timeout(wait):
                 await component.write(register, value)
         except (TimeoutError, ModbusTimeoutError):
             replies.write_timeouts += 1
             return False
+        except ModbusExceptionError as ex:
+            if ex.exception_code not in (5, 6):
+                ex.sigen_write_rejected = True
+            raise
         replies.record_reply(time.perf_counter() - sent if connected else None)
         return True
 
     async def _async_charger_command(self, replies, component, register, value,
-                                     readable, is_newest, release):
+                                     readable, is_newest, may_resend, release):
         """Run one AC charger write; return its outcome and any error to raise.
 
         Called holding the lock. A missed reply doesn't recycle the shared link:
@@ -110,7 +115,9 @@ class WriteAdmission:
         if match is None:
             return "outcome_unknown", lost
         async with self.lock:
-            if not is_newest():
+            # Identity changes and shutdown retire a command; so does a newer
+            # one for the same register.
+            if not is_newest() or not may_resend():
                 return "outcome_unknown", lost
             _LOGGER.info("AC charger kept its old %s after a lost write; sending it once more", register)
             await self._charger_write(replies, component, register, value)
@@ -119,7 +126,9 @@ class WriteAdmission:
             replies.confirmed_after_resend += 1
             return "confirmed_after_resend", None
         if match is None:
-            return "outcome_unknown", lost
+            return "outcome_unknown_after_resend", CommandRejected(
+                "The AC charger answered neither write; its value could not be read back",
+                "command_unknown_after_resend")
         replies.not_applied += 1
         _LOGGER.warning("AC charger did not apply %s, also after sending it a second time", register)
         return "not_applied", CommandRejected(
@@ -220,9 +229,19 @@ class WriteAdmission:
                     self.handoffs[key] += 1
                     mine = self.handoffs[key]
                     readable = any(component is c for c in group._readable.values())
-                    outcome, error = await self._async_charger_command(
-                        replies, component, register, value, readable,
-                        lambda: self.handoffs[key] == mine, release)
+
+                    def may_resend():
+                        return (epoch == getattr(group, "_command_epoch", 0)
+                                and group._write_allowed()
+                                and group.is_supported(register) is not False)
+                    try:
+                        outcome, error = await self._async_charger_command(
+                            replies, component, register, value, readable,
+                            lambda: self.handoffs[key] == mine, may_resend, release)
+                    except Exception as ex:
+                        if getattr(ex, "sigen_write_rejected", False):
+                            outcome = "device_rejected"
+                        raise
                     if error is not None:
                         raise error
                     ctx.phase = "acknowledged"
@@ -254,9 +273,13 @@ class WriteAdmission:
                 group._pending_requests.discard(task)
                 if acquired:
                     self.lock.release()
-                if outcome == "outcome_unknown" and time.monotonic() - self.last_warning >= 30:
+                if (outcome in ("outcome_unknown", "outcome_unknown_after_resend")
+                        and time.monotonic() - self.last_warning >= 30):
                     self.last_warning = time.monotonic()
-                    _LOGGER.warning("Write to %s has unknown outcome; no automatic retry", register)
+                    if outcome == "outcome_unknown":
+                        _LOGGER.warning("Write to %s has unknown outcome; no automatic retry", register)
+                    else:
+                        _LOGGER.warning("Write to %s has unknown outcome after one resend", register)
                 self.counts[outcome] += 1
                 self.history.append({"register": register, "outcome": outcome,
                                      "handed_off_at": handed_off_at,

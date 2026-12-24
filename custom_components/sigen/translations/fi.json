@@ -1842,6 +1842,7 @@
     "command_invalidated": {"message": "Komento ei ole enää voimassa. Kirjoitusta ei lähetetty."},
     "command_unknown": {"message": "Tulos on tuntematon. Kirjoitus on voinut saapua laitteelle. Automaattista uusintaa ei tehty."},
     "command_not_applied": {"message": "Laturi ei ottanut arvoa käyttöön. Se lähetettiin kahdesti, ja laturi ilmoittaa yhä vanhan arvon."},
+    "command_unknown_after_resend": {"message": "Tulos on tuntematon. Laturi ei vastannut kirjoitukseen eikä yhteen automaattiseen uusintaan, eikä arvoa voitu lukea takaisin."},
     "command_unconfirmed": {"message": "Kirjoitus kuitattiin, mutta uutta vastaavaa lukemaa ei vahvistettu."},
     "command_read_only": {"message": "Kirjoitus on poistettu käytöstä vain luku -tilassa."},
     "command_ems_busy": {"message": "Liian monta EMS-komentoa on aktiivisena. Kirjoitusta ei lähetetty."},

@@ -1856,6 +1856,9 @@
     "command_not_applied": {
       "message": "The AC charger did not apply the value. It was sent twice, and the charger still reports the old value."
     },
+    "command_unknown_after_resend": {
+      "message": "The write outcome is unknown. The AC charger answered neither the write nor one automatic resend, and its value could not be read back."
+    },
     "command_unconfirmed": {
       "message": "The write was acknowledged, but a fresh matching reading could not be confirmed."
     },

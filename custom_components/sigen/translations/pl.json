@@ -1842,6 +1842,7 @@
     "command_invalidated": {"message": "Polecenie nie jest już ważne. Zapis nie został wysłany."},
     "command_unknown": {"message": "Wynik jest nieznany. Zapis mógł dotrzeć do urządzenia. Nie ponowiono go automatycznie."},
     "command_not_applied": {"message": "Ładowarka nie zastosowała wartości. Wysłano ją dwukrotnie, a ładowarka nadal podaje poprzednią wartość."},
+    "command_unknown_after_resend": {"message": "Wynik jest nieznany. Ładowarka nie odpowiedziała ani na zapis, ani na jedno automatyczne ponowienie, a wartości nie udało się odczytać."},
     "command_unconfirmed": {"message": "Zapis potwierdzono, ale nie uzyskano nowego zgodnego odczytu."},
     "command_read_only": {"message": "Zapis jest wyłączony w trybie tylko do odczytu."},
     "command_ems_busy": {"message": "Aktywnych jest zbyt wiele poleceń EMS. Zapis nie został wysłany."},

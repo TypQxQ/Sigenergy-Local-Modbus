@@ -1856,6 +1856,9 @@
     "command_not_applied": {
       "message": "Laddaren tillämpade inte värdet. Det skickades två gånger, och laddaren rapporterar fortfarande det gamla värdet."
     },
+    "command_unknown_after_resend": {
+      "message": "Skrivningens resultat är okänt. Laddaren svarade varken på skrivningen eller på ett automatiskt omförsök, och värdet kunde inte läsas tillbaka."
+    },
     "command_unconfirmed": {
       "message": "Skrivningen kvitterades, men kunde inte bekräftas med en ny matchande avläsning."
     },

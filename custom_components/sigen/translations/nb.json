@@ -1852,6 +1852,9 @@
     "command_not_applied": {
       "message": "Laderen tok ikke i bruk verdien. Den ble sendt to ganger, og laderen rapporterer fortsatt den gamle verdien."
     },
+    "command_unknown_after_resend": {
+      "message": "Resultatet er ukjent. Laderen svarte verken på skrivingen eller på én automatisk gjentakelse, og verdien kunne ikke leses tilbake."
+    },
     "command_unconfirmed": {
       "message": "Skrivingen ble kvittert, men kunne ikke bekreftes med en ny samsvarende avlesning."
     },
