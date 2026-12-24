@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, patch
 from modbus_connection import ModbusConnectionError, ModbusTcpParams, ModbusTimeoutError
 from modbus_connection.mock import MockModbusConnection
 from modbus_connection.model import Component, gauge
-from modbus_connection.pymodbus import ModbusConnection as PymodbusConnection
 from modbus_connection.tmodbus import ModbusConnection as TmodbusConnection
 
 from test_modbus_hub import _ConfigEntry, _load_sigen_module
@@ -404,7 +403,7 @@ class TestChargerWrites(RetryCase):
 
 
 class TestRetryOverTCP(RetryCase):
-    """Abandoned requests must leave both real backends usable."""
+    """Abandoned requests must leave the tmodbus backend, which HA uses, usable."""
 
     def setUp(self):
         super().setUp()
@@ -417,9 +416,6 @@ class TestRetryOverTCP(RetryCase):
 
     async def test_tmodbus(self):
         await self.exercise(TmodbusConnection)
-
-    async def test_pymodbus(self):
-        await self.exercise(PymodbusConnection)
 
     async def exercise(self, connection_class):
         connections = 0
