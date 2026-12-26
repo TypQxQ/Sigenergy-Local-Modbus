@@ -56,8 +56,9 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
         self._verifiers: dict[asyncio.Future, tuple[int, str, Any]] = {}
         self._confirmation_task: asyncio.Task | None = None
         self._ems_commands = 0
-        # Set while an early publication waits for AC charger reads (#450).
-        self._charger_reads_done: asyncio.Event | None = None
+        # The AC charger reads an early publication still waits for, by
+        # charger, so a command waits only for its own charger's read (#450).
+        self._charger_reads: dict[str, asyncio.Task] = {}
         self._ems_generations: dict[str, int] = {}
 
         if scan_interval < MIN_SCAN_INTERVAL:
@@ -109,7 +110,7 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
         connection_failures: set[str] = set()
         device_timings: dict[str, dict[str, Any]] = {}
         previous_data = (self.data or {}) if self.last_update_success else {}
-        charger_reads_done: asyncio.Event | None = None
+        charger_reads: dict[str, asyncio.Task] | None = None
 
         async def timed_read(device: str, read, *args) -> Dict[str, Any]:
             started = time.perf_counter()
@@ -269,7 +270,8 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                         early_data["_ac_charger_last"] = {
                             name: previous_data.get("ac_chargers", {}).get(name, {})
                             for name in waiting}
-                        charger_reads_done = self._charger_reads_done = asyncio.Event()
+                        charger_reads = self._charger_reads = {
+                            name: ac_tasks[name] for name in waiting}
                         self.data = early_data
                         self.async_update_listeners()
 
@@ -348,10 +350,8 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
             self.update_failure_count += 1
             raise UpdateFailed(f"Error communicating with Sigenergy system: {exception}") from exception
         finally:
-            if charger_reads_done is not None:
-                if self._charger_reads_done is charger_reads_done:
-                    self._charger_reads_done = None
-                charger_reads_done.set()
+            if charger_reads is not None and self._charger_reads is charger_reads:
+                self._charger_reads = {}
             # A timeout/cancellation otherwise stops only the child currently
             # awaited, leaving sibling polls running into the next update.
             # Cancel the read workflows and retrieve every result. The device
@@ -495,14 +495,19 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
         """
         data = self.data or {}
         if name in data.get("_ac_chargers_waiting", ()):
-            if (done := self._charger_reads_done) is not None:
-                try:
-                    async with asyncio.timeout_at(deadline):
-                        await done.wait()
-                except TimeoutError as ex:
+            if (read := self._charger_reads.get(name)) is not None:
+                # Only this charger's read: another silent charger must not
+                # hold up a command to this one.
+                remaining = max(0.0, deadline - asyncio.get_running_loop().time())
+                await asyncio.wait({read}, timeout=remaining)
+                if not read.done():
                     raise SigenergyModbusError(
                         "Sigenergy write expired before handoff; not sent",
-                        translation_domain="sigen", translation_key="command_expired") from ex
+                        translation_domain="sigen", translation_key="command_expired")
+                if read.cancelled() or read.exception() is not None:
+                    return None
+                return read.result()
+            # The update has ended; use what it published.
             data = self.data or {}
             if not self.last_update_success or name in data.get("_ac_chargers_waiting", ()):
                 return None

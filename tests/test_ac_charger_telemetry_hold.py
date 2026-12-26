@@ -354,6 +354,24 @@ class TestAcChargerControlsDuringSlowRead(ChargerPollFixture):
             self.release.set()
             await refresh
 
+    async def test_command_waits_only_for_its_own_chargers_read(self):
+        # Review on #572: a silent second charger must not block this one.
+        async def answered():
+            return {STATE: 4}
+
+        async def silent():
+            await asyncio.Event().wait()
+        quick, stuck = asyncio.create_task(answered()), asyncio.create_task(silent())
+        self.addCleanup(stuck.cancel)
+        self.coordinator.data = {**self.coordinator.data, "_ac_chargers_waiting": ["A", "B"]}
+        self.coordinator._charger_reads = {"A": quick, "B": stuck}
+        loop = asyncio.get_running_loop()
+        self.assertEqual({STATE: 4}, await self.coordinator._async_fresh_ac_charger_values(
+            "A", loop.time() + 5))
+        with self.assertRaises(self.namespace["SigenergyModbusError"]) as caught:
+            await self.coordinator._async_fresh_ac_charger_values("B", loop.time() + 0.05)
+        self.assertEqual("command_expired", caught.exception.translation_key)
+
     async def test_without_a_running_read_the_current_reading_is_checked(self):
         allowed = self.scope["ac_charger_current_allowed"]
         with self.assertRaises(self.namespace["SigenergyModbusError"]):
