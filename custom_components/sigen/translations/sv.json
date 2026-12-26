@@ -1859,6 +1859,15 @@
     "command_unknown_after_resend": {
       "message": "Skrivningens resultat är okänt. Laddaren svarade varken på skrivningen eller på ett automatiskt omförsök, och värdet kunde inte läsas tillbaka."
     },
+    "charger_start_not_applied": {
+      "message": "Laddaren började inte ladda. Starten skickades två gånger. Bilen kan ha nekat laddning, till exempel för att den är full, schemalagd eller inte redo."
+    },
+    "charger_stop_not_applied": {
+      "message": "Laddaren fortsatte ladda. Stoppet skickades två gånger."
+    },
+    "charger_state_unknown_after_resend": {
+      "message": "Resultatet är okänt. Laddaren svarade varken på kommandot eller på en automatisk omsändning, och dess läge kunde inte läsas."
+    },
     "command_unconfirmed": {
       "message": "Skrivningen kvitterades, men kunde inte bekräftas med en ny matchande avläsning."
     },

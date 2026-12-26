@@ -26,7 +26,7 @@ class FixtureReadings(Component):
     reading = gauge(30000, 1.0)
 
 
-class TestAcChargerTelemetryHold(unittest.IsolatedAsyncioTestCase):
+class ChargerPollFixture(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
         cls.sensor_fixture = sensor_fixtures.TestEnumSensorValues()
@@ -74,6 +74,8 @@ class TestAcChargerTelemetryHold(unittest.IsolatedAsyncioTestCase):
         self.state_sensor._device_name = "EVAC"
         self.state_sensor.coordinator = self.coordinator
 
+
+class TestAcChargerTelemetryHold(ChargerPollFixture):
     async def test_one_miss_holds_state_during_early_publication_and_final_poll(self):
         await self.coordinator.async_refresh()
         self.assertEqual("charging", self.state_sensor.native_value)
@@ -235,3 +237,128 @@ class TestAcChargerTelemetryHold(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("TimeoutError", timing["error_type"])
             self.assertEqual(state is not None, STATE in timing.get("held_fields", ()))
         self.assertEqual(2, self.coordinator.update_timeout_count)
+
+
+class TestAcChargerControlsDuringSlowRead(ChargerPollFixture):
+    """Controls keep the last completed reading while a charger read runs (#450)."""
+
+    async def asyncSetUp(self):
+        # 32 A charger behind a 40 A breaker, outputting 6 A.
+        self.unit.load_raw({"input": {32008: 3200, 32011: 4000}})
+        self.scope = control_fixtures.load_controls()
+        await self.coordinator.async_refresh()
+        self.namespace["AC_CHARGER_PUBLISH_GRACE"] = 0
+        self.hub_writes = self.coordinator.hub.async_write_parameter = AsyncMock()
+
+    def current_control(self):
+        number = control_fixtures.TestMissingControlReadings()
+        number.setUp()
+        control = number.entity("number", CURRENT, {}, role="ac_charger", name="EVAC")
+        control.coordinator = self.coordinator
+        return control
+
+    async def slow_refresh(self, answer):
+        """Start a refresh whose charger read waits; return it once published early."""
+        early = asyncio.Event()
+        self.release = asyncio.Event()
+        read = self.unit.read_input_registers
+
+        async def slow(start, count):
+            await self.release.wait()
+            if not answer:
+                raise ModbusTimeoutError("no answer")
+            return await read(start, count)
+
+        publish = self.coordinator.async_update_listeners
+
+        def notify():
+            publish()
+            early.set()
+        self.coordinator.async_update_listeners = notify
+        patcher = patch.object(self.unit, "read_input_registers", slow)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        refresh = asyncio.create_task(self.coordinator.async_refresh())
+        await asyncio.wait_for(early.wait(), 1)
+        self.assertEqual(["EVAC"], self.coordinator.data["_ac_chargers_waiting"])
+        return refresh
+
+    async def test_controls_stay_available_with_the_last_reading(self):
+        refresh = await self.slow_refresh(answer=True)
+        try:
+            control = self.current_control()
+            self.assertTrue(control.available)
+            self.assertEqual(6, control.native_value)
+            self.assertEqual(32, control.native_max_value)
+            self.assertTrue(self.scope["ac_charger_command_available"](self.coordinator.data, "EVAC"))
+        finally:
+            self.release.set()
+            await refresh
+        self.assertNotIn("_ac_charger_last", self.coordinator.data)
+        self.assertTrue(self.current_control().available)
+
+    async def test_command_waits_for_the_read_and_checks_fresh_limits(self):
+        refresh = await self.slow_refresh(answer=True)
+        allowed = self.scope["ac_charger_current_allowed"]
+        write = asyncio.create_task(self.coordinator.async_write_parameter(
+            "ac_charger", "EVAC", CURRENT, 16, validate=lambda values: allowed(values, 16)))
+        await asyncio.sleep(0.05)
+        self.assertFalse(write.done())
+        self.hub_writes.assert_not_awaited()
+        # The breaker reads lower now: 16 A is still allowed, 20 A would not be.
+        self.unit.load_raw({"input": {32011: 1600}})
+        self.release.set()
+        await refresh
+        await write
+        self.hub_writes.assert_awaited_once_with(
+            device_type="ac_charger", device_identifier="EVAC", register_name=CURRENT, value=16)
+
+    async def test_fresh_limits_can_refuse_the_command(self):
+        refresh = await self.slow_refresh(answer=True)
+        allowed = self.scope["ac_charger_current_allowed"]
+        write = asyncio.create_task(self.coordinator.async_write_parameter(
+            "ac_charger", "EVAC", CURRENT, 32, validate=lambda values: allowed(values, 32)))
+        await asyncio.sleep(0.05)
+        self.unit.load_raw({"input": {32011: 1600}})
+        self.release.set()
+        await refresh
+        with self.assertRaises(self.namespace["SigenergyModbusError"]) as caught:
+            await write
+        self.assertEqual("command_invalidated", caught.exception.translation_key)
+        self.hub_writes.assert_not_awaited()
+
+    async def test_failed_read_sends_nothing_and_makes_controls_unavailable(self):
+        refresh = await self.slow_refresh(answer=False)
+        available = self.scope["ac_charger_command_available"]
+        write = asyncio.create_task(self.coordinator.async_write_parameter(
+            "ac_charger", "EVAC", "ac_charger_start_stop", 1,
+            validate=lambda values: available({"ac_chargers": {"EVAC": values}}, "EVAC")))
+        await asyncio.sleep(0.05)
+        self.release.set()
+        await refresh
+        with self.assertRaises(self.namespace["SigenergyModbusError"]) as caught:
+            await write
+        self.assertEqual("command_invalidated", caught.exception.translation_key)
+        self.hub_writes.assert_not_awaited()
+        self.assertFalse(available(self.coordinator.data, "EVAC"))
+        self.assertFalse(self.current_control().available)
+
+    async def test_command_that_cannot_wait_long_enough_expires(self):
+        refresh = await self.slow_refresh(answer=True)
+        try:
+            deadline = asyncio.get_running_loop().time() + 0.05
+            with self.assertRaises(self.namespace["SigenergyModbusError"]) as caught:
+                await self.coordinator._async_fresh_ac_charger_values("EVAC", deadline)
+            self.assertEqual("command_expired", caught.exception.translation_key)
+        finally:
+            self.release.set()
+            await refresh
+
+    async def test_without_a_running_read_the_current_reading_is_checked(self):
+        allowed = self.scope["ac_charger_current_allowed"]
+        with self.assertRaises(self.namespace["SigenergyModbusError"]):
+            await self.coordinator.async_write_parameter(
+                "ac_charger", "EVAC", CURRENT, 40, validate=lambda values: allowed(values, 40))
+        await self.coordinator.async_write_parameter(
+            "ac_charger", "EVAC", CURRENT, 32, validate=lambda values: allowed(values, 32))
+        self.hub_writes.assert_awaited_once()

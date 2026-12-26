@@ -146,6 +146,7 @@ class _ChargerReplies:
         self.write_requests = 0
         self.write_timeouts = 0
         self.confirmed_by_readback = 0
+        self.confirmed_by_state = 0
         self.confirmed_after_resend = 0
         self.not_applied = 0
         self.silent_update: int | None = None
@@ -189,6 +190,7 @@ class _ChargerReplies:
             "write_requests": self.write_requests,
             "write_timeouts": self.write_timeouts,
             "confirmed_by_readback": self.confirmed_by_readback,
+            "confirmed_by_state": self.confirmed_by_state,
             "confirmed_after_resend": self.confirmed_after_resend,
             "not_applied": self.not_applied,
             "write_reply_wait_seconds": max(self.wait, CHARGER_WRITE_MIN_WAIT),

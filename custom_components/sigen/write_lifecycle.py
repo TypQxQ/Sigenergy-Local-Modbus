@@ -5,6 +5,7 @@ import asyncio
 import logging
 import time
 from collections import Counter, deque
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -20,8 +21,32 @@ CHARGER_WRITE_MIN_WAIT = 2.0
 CHARGER_READBACK_WINDOW = 7.0
 #: Outcomes where the device has the written value.
 ACKNOWLEDGED_OUTCOMES = frozenset(
-    {"acknowledged", "confirmed_by_readback", "acknowledged_after_resend",
-     "confirmed_after_resend"})
+    {"acknowledged", "confirmed_by_readback", "confirmed_by_state",
+     "acknowledged_after_resend", "confirmed_after_resend"})
+
+#: Start (0) and stop (1) are write-only, so a lost one is confirmed from the
+#: charger's state in its next polls instead (#450).
+CHARGER_START_STOP = "ac_charger_start_stop"
+CHARGER_STATE = "ac_charger_system_state"
+CHARGER_POWER = "ac_charger_charging_power"
+#: ACChargerSystemState.C2.
+CHARGER_CHARGING = 5
+#: kW; below this the charger is taken as not charging.
+CHARGER_POWER_THRESHOLD = 0.1
+#: Testers saw the power reach 0 within 7-9 s of a stop, and rise 36-42 s
+#: after a start.
+CHARGER_STOP_WINDOW = 15.0
+CHARGER_START_WINDOW = 60.0
+#: Every start/stop records the charger's state in the polls after it, so
+#: the windows above can be checked against real chargers.
+CHARGER_TRACE_WINDOW = 60.0
+CHARGER_TRACE_POLLS = 30
+
+
+def charger_reached(value, state, power) -> bool:
+    """Whether a charger in `state` at `power` kW did what start/stop asked."""
+    charging = state == CHARGER_CHARGING or power >= CHARGER_POWER_THRESHOLD
+    return charging if value == 0 else not charging
 
 
 class CommandRejected(Exception):
@@ -68,9 +93,89 @@ class WriteAdmission:
         # Handoffs per (group, register), so a lost write never resends over
         # a newer command for the same register.
         self.handoffs: Counter = Counter()
+        # Callbacks for each group's completed polls, by id(group).
+        self.observers: dict[int, set] = {}
+        self.last_seen: dict[int, dict] = {}
 
-    async def _charger_write(self, replies, component, register, value) -> bool:
-        """Write once with the charger's short wait; False if no reply came."""
+    def observe(self, group, values) -> None:
+        """Pass a group's completed poll to the commands waiting on it."""
+        if values.get(CHARGER_STATE) is not None:
+            self.last_seen[id(group)] = {"state": values.get(CHARGER_STATE),
+                                         "power": values.get(CHARGER_POWER)}
+        for callback in tuple(self.observers.get(id(group), ())):
+            callback(values)
+
+    def _add_observer(self, group, callback) -> None:
+        self.observers.setdefault(id(group), set()).add(callback)
+
+    def _remove_observer(self, group, callback) -> None:
+        callbacks = self.observers.get(id(group))
+        if callbacks is not None:
+            callbacks.discard(callback)
+            if not callbacks:
+                del self.observers[id(group)]
+
+    @contextmanager
+    def _observing(self, group, callback):
+        self._add_observer(group, callback)
+        try:
+            yield
+        finally:
+            self._remove_observer(group, callback)
+
+    def _start_trace(self, group) -> dict:
+        """Record the charger's state and power in the polls after a start/stop."""
+        trace = {"before": self.last_seen.get(id(group)), "polls": []}
+        started = time.monotonic()
+
+        def record(values):
+            after = time.monotonic() - started
+            if after > CHARGER_TRACE_WINDOW or len(trace["polls"]) >= CHARGER_TRACE_POLLS:
+                self._remove_observer(group, record)
+                return
+            trace["polls"].append({"after_seconds": round(after, 1),
+                                   "state": values.get(CHARGER_STATE),
+                                   "power": values.get(CHARGER_POWER)})
+        self._add_observer(group, record)
+        return trace
+
+    async def _charger_watch(self, group, value, is_newest, may_resend):
+        """Watch the charger's polls after a lost start/stop.
+
+        True once a poll shows the charger did it, False if polls showed it
+        didn't within the window, None if no poll could tell or the command
+        was retired.
+        """
+        window = CHARGER_START_WINDOW if value == 0 else CHARGER_STOP_WINDOW
+        seen: asyncio.Queue = asyncio.Queue()
+
+        def record(values):
+            state, power = values.get(CHARGER_STATE), values.get(CHARGER_POWER)
+            if state is not None and power is not None:
+                seen.put_nowait((state, power))
+        deadline = time.monotonic() + window
+        observed = False
+        with self._observing(group, record):
+            while (remaining := deadline - time.monotonic()) > 0:
+                if not is_newest() or not may_resend():
+                    return None
+                try:
+                    # Wake up now and then to notice a retired command.
+                    async with asyncio.timeout(min(remaining, 1.0)):
+                        state, power = await seen.get()
+                except TimeoutError:
+                    continue
+                observed = True
+                if charger_reached(value, state, power):
+                    return True
+        return False if observed else None
+
+    async def _charger_write(self, replies, component, register, value, track=None) -> bool:
+        """Write once with the charger's short wait; False if no reply came.
+
+        `track` makes the group's polls wait for the request while it is on
+        the wire, but not for the checks after it.
+        """
         from modbus_connection import ModbusTimeoutError
         unit = component.modbus_unit
         connected = unit.connected
@@ -79,9 +184,12 @@ class WriteAdmission:
         replies.write_requests += 1
         sent = time.perf_counter()
         from modbus_connection.exceptions import ModbusExceptionError
+        request = asyncio.ensure_future(component.write(register, value))
+        if track is not None:
+            track(request)
         try:
             async with asyncio.timeout(wait):
-                await component.write(register, value)
+                await request
         except (TimeoutError, ModbusTimeoutError):
             replies.write_timeouts += 1
             return False
@@ -93,20 +201,26 @@ class WriteAdmission:
         return True
 
     async def _async_charger_command(self, replies, component, register, value,
-                                     readable, is_newest, may_resend, release):
+                                     readable, is_newest, may_resend, release,
+                                     watch=None, track=None):
         """Run one AC charger write; return its outcome and any error to raise.
 
         Called holding the lock. A missed reply doesn't recycle the shared link:
         it says nothing about the other devices on it. A readable register is
-        read back, and written once more if it still has the old value.
+        read back, and written once more if it still has the old value. A
+        start/stop with a `watch` is checked against the charger's next polls
+        the same way.
         """
         from modbus_connection import ModbusTimeoutError
-        if await self._charger_write(replies, component, register, value):
+        if await self._charger_write(replies, component, register, value, track):
             return "acknowledged", None
         lost = ModbusTimeoutError(f"No reply from the AC charger to the write of {register}")
-        if not readable:
-            # Write-only, like start/stop: the next poll shows the charger's state.
+        if not readable and watch is None:
             return "outcome_unknown", lost
+        if not readable:
+            return await self._async_confirm_by_state(
+                replies, component, register, value, lost, watch, is_newest,
+                may_resend, release, track)
         release()
         match = await self._charger_readback(replies, component, register, value, is_newest)
         if match:
@@ -137,6 +251,44 @@ class WriteAdmission:
         _LOGGER.warning("AC charger did not apply %s, also after sending it a second time", register)
         return "not_applied", CommandRejected(
             "The AC charger did not apply the write", "command_not_applied")
+
+    async def _async_confirm_by_state(self, replies, component, register, value, lost,
+                                      watch, is_newest, may_resend, release, track):
+        """Confirm a lost start/stop from the charger's polls; resend it once."""
+        action = "start" if value == 0 else "stop"
+        release()
+        reached = await watch()
+        if reached:
+            replies.confirmed_by_state += 1
+            _LOGGER.info("AC charger did %s without replying; confirmed by its state", action)
+            return "confirmed_by_state", None
+        if reached is None:
+            return "outcome_unknown", lost
+        async with self.lock:
+            if not is_newest() or not may_resend():
+                return "outcome_unknown", lost
+            _LOGGER.info("AC charger did not %s after a lost command; sending it once more", action)
+            answered = await self._charger_write(replies, component, register, value, track)
+            if answered:
+                replies.confirmed_after_resend += 1
+                return "acknowledged_after_resend", None
+        reached = await watch()
+        if reached:
+            replies.confirmed_after_resend += 1
+            return "confirmed_after_resend", None
+        if reached is None:
+            return "outcome_unknown_after_resend", CommandRejected(
+                "The AC charger answered neither command; its state could not be read",
+                "charger_state_unknown_after_resend")
+        replies.not_applied += 1
+        if value == 0:
+            _LOGGER.warning("AC charger did not start charging, also after a second start; "
+                            "the car may have declined to charge")
+            return "not_applied", CommandRejected(
+                "The AC charger did not start charging", "charger_start_not_applied")
+        _LOGGER.warning("AC charger kept charging, also after a second stop")
+        return "not_applied", CommandRejected(
+            "The AC charger kept charging", "charger_stop_not_applied")
 
     async def _charger_readback(self, replies, component, register, value, is_newest):
         """Read a lost write's register: True/False for match, None if unknown.
@@ -200,6 +352,7 @@ class WriteAdmission:
             task = asyncio.current_task()
             outcome = "not_sent"
             handed_off_at = None
+            trace = None
             try:
                 try:
                     async with asyncio.timeout_at(ctx.deadline):
@@ -234,14 +387,42 @@ class WriteAdmission:
                     mine = self.handoffs[key]
                     readable = any(component is c for c in group._readable.values())
 
+                    def is_newest():
+                        return self.handoffs[key] == mine
+
                     def may_resend():
                         return (epoch == getattr(group, "_command_epoch", 0)
                                 and group._write_allowed()
                                 and group.is_supported(register) is not False)
+                    watch = None
+                    if (register == CHARGER_START_STOP and value in (0, 1)
+                            and group.is_supported(CHARGER_STATE) is not False
+                            and any(CHARGER_STATE in c.declared_fields
+                                    for c in group._readable.values())):
+                        trace = self._start_trace(group)
+
+                        def watch():
+                            return self._charger_watch(group, value, is_newest, may_resend)
+
+                    # Polls wait for each charger request on the wire, not for
+                    # this whole command: its checks wait for polls.
+                    self.pending.discard(task)
+                    group._pending_requests.discard(task)
+
+                    def track(request):
+                        self.pending.add(request)
+                        group._pending_requests.add(request)
+
+                        def untrack(done):
+                            self.pending.discard(done)
+                            group._pending_requests.discard(done)
+                            if not done.cancelled():
+                                done.exception()
+                        request.add_done_callback(untrack)
                     try:
                         outcome, error = await self._async_charger_command(
                             replies, component, register, value, readable,
-                            lambda: self.handoffs[key] == mine, may_resend, release)
+                            is_newest, may_resend, release, watch, track)
                     except Exception as ex:
                         if getattr(ex, "sigen_write_rejected", False):
                             outcome = "device_rejected"
@@ -285,9 +466,13 @@ class WriteAdmission:
                     else:
                         _LOGGER.warning("Write to %s has unknown outcome after one resend", register)
                 self.counts[outcome] += 1
-                self.history.append({"register": register, "outcome": outcome,
-                                     "handed_off_at": handed_off_at,
-                                     "completed_at": datetime.now(timezone.utc).isoformat()})
+                entry = {"register": register, "outcome": outcome,
+                         "handed_off_at": handed_off_at,
+                         "completed_at": datetime.now(timezone.utc).isoformat()}
+                if trace is not None:
+                    # Filled in by the polls after the command.
+                    entry["charger_state"] = trace
+                self.history.append(entry)
                 if outcome in ACKNOWLEDGED_OUTCOMES and (ctx.detached or ctx.caller.cancelling()):
                     ctx.request_refresh()
 

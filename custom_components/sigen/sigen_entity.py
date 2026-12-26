@@ -23,6 +23,7 @@ from .coordinator import SigenergyDataUpdateCoordinator
 from .device_registry_compat import parent_device_info
 from .entity_language import translated_entity_name
 from .common import (
+    ac_charger_control_values,
     generate_device_id,
     generate_unique_entity_id,
     get_entity_register_support,
@@ -225,7 +226,7 @@ class SigenergyEntity(CoordinatorEntity):
         elif self._device_type == DEVICE_TYPE_INVERTER:
             values = data.get("inverters", {}).get(self._device_name, {})
         elif self._device_type == DEVICE_TYPE_AC_CHARGER:
-            values = data.get("ac_chargers", {}).get(self._device_name, {})
+            values = ac_charger_control_values(data, self._device_name)
         elif self._device_type == DEVICE_TYPE_DC_CHARGER:
             name = self._device_name.replace(" DC Charger", "").strip()
             values = data.get("dc_chargers", {}).get(name, {})

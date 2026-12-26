@@ -575,6 +575,8 @@ class _ComponentGroup:
             if retries:
                 self.poll_write_recoveries += 1
                 _LOGGER.debug("Write-interrupted read recovered")
+            # Commands waiting for the device to show their effect (#450).
+            self._endpoint_writes.observe(self, result)
             return result
 
     def reset_poll_progress(self, *, reason: str = "reset") -> None:

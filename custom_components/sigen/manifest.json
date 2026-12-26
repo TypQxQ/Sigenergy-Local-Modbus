@@ -33,5 +33,5 @@
   "requirements": [
     "modbus-connection>=4.12.3"
   ],
-  "version": "2.1.2b1"
+  "version": "2.1.2b2"
 }

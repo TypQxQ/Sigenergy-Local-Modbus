@@ -35,7 +35,12 @@ from .const import (
 from .coordinator import SigenergyDataUpdateCoordinator # Import coordinator
 from .device_registry_compat import parent_device_info
 # from .modbus import SigenergyModbusError
-from .common import(generate_sigen_entity) # Added generate_device_id
+from .common import (
+    ac_charger_control_values,
+    ac_charger_current_allowed,
+    ac_charger_max_current,
+    generate_sigen_entity,
+)
 from .sigen_entity import SigenergyEntity # Import the new base class
 
 _LOGGER = logging.getLogger(__name__)
@@ -843,8 +848,11 @@ AC_CHARGER_NUMBERS = [
         native_step=1,
         entity_category=EntityCategory.CONFIG,
         # identifier here will be ac_charger_name
-        value_fn=lambda data, identifier: data["ac_chargers"].get(identifier, {}).get("ac_charger_output_current", 0),
-        set_value_fn=lambda coordinator, identifier, value: coordinator.async_write_parameter("ac_charger", identifier, "ac_charger_output_current", value),
+        value_fn=lambda data, identifier: ac_charger_control_values(data, identifier).get("ac_charger_output_current", 0),
+        # Checked again against the fresh limits if the charger read is still running.
+        set_value_fn=lambda coordinator, identifier, value: coordinator.async_write_parameter(
+            "ac_charger", identifier, "ac_charger_output_current", value,
+            validate=lambda values: ac_charger_current_allowed(values, value)),
         entity_registry_enabled_default=False,
         mode=NumberMode.BOX,
     ),
@@ -978,17 +986,8 @@ class SigenergyNumber(SigenergyEntity, NumberEntity): # pylint: disable=abstract
 
     def _ac_charger_max_current(self) -> float | None:
         """Use both live S32/100 ratings; never guess a missing safe limit."""
-        data = (self.coordinator.data or {}).get("ac_chargers", {}).get(self._device_name, {})
-        limits = []
-        for key in ("ac_charger_rated_current", "ac_charger_input_breaker_rated_current"):
-            raw = data.get(key)
-            if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-                return None
-            # Reject nonfinite values, invalid ratings and the S32 invalid marker.
-            if not isfinite(raw) or not 6 <= raw < 0x7FFFFFFF / 100:
-                return None
-            limits.append(float(raw))
-        return min(limits)
+        return ac_charger_max_current(
+            ac_charger_control_values(self.coordinator.data or {}, self._device_name))
 
     @property
     def native_max_value(self) -> float:

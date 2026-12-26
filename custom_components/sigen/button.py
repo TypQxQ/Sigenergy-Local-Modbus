@@ -56,7 +56,10 @@ AC_CHARGER_BUTTONS: list[SigenergyButtonEntityDescription] = [
         key="ac_charger_start",
         name="Start Charging",
         icon="mdi:ev-plug-type2",
-        press_fn=lambda coordinator, identifier: coordinator.async_write_parameter("ac_charger", identifier, "ac_charger_start_stop", 0),
+        press_fn=lambda coordinator, identifier: coordinator.async_write_parameter(
+            "ac_charger", identifier, "ac_charger_start_stop", 0,
+            validate=lambda values: ac_charger_command_available(
+                {"ac_chargers": {identifier: values}}, identifier)),
         available_fn=ac_charger_command_available,
         register_support_keys=("ac_charger_system_state",),
     ),
@@ -64,7 +67,10 @@ AC_CHARGER_BUTTONS: list[SigenergyButtonEntityDescription] = [
         key="ac_charger_stop",
         name="Stop Charging",
         icon="mdi:ev-plug-type2-off",
-        press_fn=lambda coordinator, identifier: coordinator.async_write_parameter("ac_charger", identifier, "ac_charger_start_stop", 1),
+        press_fn=lambda coordinator, identifier: coordinator.async_write_parameter(
+            "ac_charger", identifier, "ac_charger_start_stop", 1,
+            validate=lambda values: ac_charger_command_available(
+                {"ac_chargers": {identifier: values}}, identifier)),
         available_fn=ac_charger_command_available,
         register_support_keys=("ac_charger_system_state",),
     ),

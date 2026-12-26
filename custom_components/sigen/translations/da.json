@@ -1859,6 +1859,15 @@
     "command_unknown_after_resend": {
       "message": "Skrivningens resultat er ukendt. Opladeren svarede hverken på skrivningen eller på én automatisk gentagelse, og værdien kunne ikke læses tilbage."
     },
+    "charger_start_not_applied": {
+      "message": "AC-laderen begyndte ikke at lade. Starten blev sendt to gange. Bilen kan have afvist opladning, for eksempel fordi den er fuld, planlagt eller ikke klar."
+    },
+    "charger_stop_not_applied": {
+      "message": "AC-laderen fortsatte med at lade. Stoppet blev sendt to gange."
+    },
+    "charger_state_unknown_after_resend": {
+      "message": "Resultatet er ukendt. AC-laderen svarede hverken på kommandoen eller på en automatisk gentagelse, og dens tilstand kunne ikke læses."
+    },
     "command_unconfirmed": {
       "message": "Skrivningen blev kvitteret, men kunne ikke bekræftes med en ny tilsvarende aflæsning."
     },

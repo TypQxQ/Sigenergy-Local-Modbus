@@ -56,6 +56,8 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
         self._verifiers: dict[asyncio.Future, tuple[int, str, Any]] = {}
         self._confirmation_task: asyncio.Task | None = None
         self._ems_commands = 0
+        # Set while an early publication waits for AC charger reads (#450).
+        self._charger_reads_done: asyncio.Event | None = None
         self._ems_generations: dict[str, int] = {}
 
         if scan_interval < MIN_SCAN_INTERVAL:
@@ -107,6 +109,7 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
         connection_failures: set[str] = set()
         device_timings: dict[str, dict[str, Any]] = {}
         previous_data = (self.data or {}) if self.last_update_success else {}
+        charger_reads_done: asyncio.Event | None = None
 
         async def timed_read(device: str, read, *args) -> Dict[str, Any]:
             started = time.perf_counter()
@@ -261,6 +264,12 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                         )
                         # Chargers still being read; the final snapshot drops this.
                         early_data["_ac_chargers_waiting"] = sorted(waiting)
+                        # Controls use the last completed reading meanwhile;
+                        # commands wait for this read (#450).
+                        early_data["_ac_charger_last"] = {
+                            name: previous_data.get("ac_chargers", {}).get(name, {})
+                            for name in waiting}
+                        charger_reads_done = self._charger_reads_done = asyncio.Event()
                         self.data = early_data
                         self.async_update_listeners()
 
@@ -339,6 +348,10 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
             self.update_failure_count += 1
             raise UpdateFailed(f"Error communicating with Sigenergy system: {exception}") from exception
         finally:
+            if charger_reads_done is not None:
+                if self._charger_reads_done is charger_reads_done:
+                    self._charger_reads_done = None
+                charger_reads_done.set()
             # A timeout/cancellation otherwise stops only the child currently
             # awaited, leaving sibling polls running into the next update.
             # Cancel the read workflows and retrieve every result. The device
@@ -475,12 +488,41 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
             self._verifiers.pop(future, None)
             future.cancel()
 
+    async def _async_fresh_ac_charger_values(self, name, deadline) -> dict[str, Any] | None:
+        """Return the charger's fresh readings, waiting for a read still running.
+
+        None if no fresh reading arrived: the read failed or ran out of time.
+        """
+        data = self.data or {}
+        if name in data.get("_ac_chargers_waiting", ()):
+            if (done := self._charger_reads_done) is not None:
+                try:
+                    async with asyncio.timeout_at(deadline):
+                        await done.wait()
+                except TimeoutError as ex:
+                    raise SigenergyModbusError(
+                        "Sigenergy write expired before handoff; not sent",
+                        translation_domain="sigen", translation_key="command_expired") from ex
+            data = self.data or {}
+            if not self.last_update_success or name in data.get("_ac_chargers_waiting", ()):
+                return None
+        return data.get("ac_chargers", {}).get(name, {})
+
     async def async_write_parameter(
-        self, device_type, device_identifier, register_name, value
+        self, device_type, device_identifier, register_name, value, validate=None
     ) -> None:
+        """Write one register. `validate` checks a charger's fresh readings first."""
         caller = asyncio.current_task()
         ctx = Command(caller, asyncio.get_running_loop().time() + 10,
                       refresh=self._request_command_refresh)
+        if device_type == "ac_charger" and validate is not None:
+            # Controls may show held readings while a charger read is running.
+            # Those never authorize a write: check the fresh ones.
+            values = await self._async_fresh_ac_charger_values(device_identifier, ctx.deadline)
+            if values is None or not validate(values):
+                raise SigenergyModbusError(
+                    "The AC charger's fresh readings do not allow this command; not sent",
+                    translation_domain="sigen", translation_key="command_invalidated")
         ems = device_type == "plant" and register_name in {
             "plant_remote_ems_enable", "plant_remote_ems_control_mode",
             "plant_remote_ems_power_limit_global_enable",

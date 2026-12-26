@@ -1859,6 +1859,15 @@
     "command_unknown_after_resend": {
       "message": "The write outcome is unknown. The AC charger answered neither the write nor one automatic resend, and its value could not be read back."
     },
+    "charger_start_not_applied": {
+      "message": "The AC charger did not start charging. The start was sent twice. The car may have declined to charge, for example because it is full, scheduled or not ready."
+    },
+    "charger_stop_not_applied": {
+      "message": "The AC charger kept charging. The stop was sent twice."
+    },
+    "charger_state_unknown_after_resend": {
+      "message": "The outcome is unknown. The AC charger answered neither the command nor one automatic resend, and its state could not be read."
+    },
     "command_unconfirmed": {
       "message": "The write was acknowledged, but a fresh matching reading could not be confirmed."
     },
