@@ -427,6 +427,15 @@ class TestChargerWrites(RetryCase):
         self.assertEqual(1, len([e for e in self.events if e[0] == "write"]))
         self.assertEqual(["outcome_unknown"], self.outcomes())
 
+    async def test_identity_change_during_readback_is_no_success(self):
+        def retire():
+            self.charger._command_epoch += 1
+        with self.charger_writes(1), self.readbacks(during=retire):
+            with self.assertRaises(ModbusTimeoutError):
+                await self.charger.async_write("current", 16)
+        self.assertEqual(["outcome_unknown"], self.outcomes())
+        self.assertEqual(0, self.replies.confirmed_by_readback)
+
     async def test_rejected_charger_write_is_recorded_as_rejected(self):
         from modbus_connection.exceptions import ModbusExceptionError
         with patch.object(self.unit, "write_register",
@@ -467,7 +476,7 @@ class TestChargerStartStop(RetryCase):
         import sys
         self.lifecycle = sys.modules[self.devices._EndpointWrites.__module__]
         for name, value in (("CHARGER_WRITE_MIN_WAIT", 0.05), ("CHARGER_START_WINDOW", 0.4),
-                            ("CHARGER_STOP_WINDOW", 0.4)):
+                            ("CHARGER_STOP_WINDOW", 0.4), ("CHARGER_STATE_INTERVAL", 0.05)):
             patcher = patch.object(self.lifecycle, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -588,12 +597,51 @@ class TestChargerStartStop(RetryCase):
         self.assertEqual([1], self.written())
         self.assertEqual(["confirmed_by_state"], self.outcomes())
 
-    async def test_without_polls_the_outcome_stays_unknown(self):
-        with self.writes():
+    async def test_without_polls_the_state_is_read_directly(self):
+        # A long scan interval must not run out the window (review on #572).
+        with self.writes(1):
+            await self.charger.async_write("ac_charger_start_stop", 1)
+        self.assertEqual([1], self.written())
+        self.assertEqual(["confirmed_by_state"], self.outcomes())
+        self.assertGreater(self.replies.requests, 0)
+
+    def silent_reads(self):
+        async def silent(address, count):
+            await asyncio.Event().wait()
+        return patch.object(self.unit, "read_input_registers", silent)
+
+    async def test_without_any_reading_the_outcome_stays_unknown(self):
+        with self.writes(), self.silent_reads():
             with self.assertRaises(ModbusTimeoutError):
                 await self.charger.async_write("ac_charger_start_stop", 1)
         self.assertEqual([1], self.written())
         self.assertEqual(["outcome_unknown"], self.outcomes())
+
+    async def test_shutdown_lets_a_request_on_the_wire_finish(self):
+        answer = asyncio.Event()
+
+        async def write(address, value):
+            self.events.append(("write", value))
+            await answer.wait()
+        with patch.object(self.unit, "write_register", write), \
+                patch.object(self.lifecycle, "CHARGER_WRITE_MIN_WAIT", 5.0):
+            command = asyncio.create_task(self.charger.async_write("ac_charger_start_stop", 1))
+            while not self.written():
+                await asyncio.sleep(0)
+            requests = set(self.charger._pending_requests)
+            self.assertEqual(1, len(requests))
+            for worker in list(self.endpoint.writes.local):
+                self.assertNotIn(worker, self.endpoint.writes.pending)
+                worker.cancel()
+            await asyncio.sleep(0)
+            request = next(iter(requests))
+            self.assertFalse(request.done())
+            answer.set()
+            await request
+            self.assertFalse(request.cancelled())
+            with self.assertRaises(asyncio.CancelledError):
+                await command
+        self.assertEqual(set(), self.charger._pending_requests)
 
     async def test_unreadable_state_after_resend_is_unknown_after_resend(self):
         poller = self.polling()
@@ -601,6 +649,9 @@ class TestChargerStartStop(RetryCase):
         def stop_polling():
             if len(self.written()) == 2:
                 poller.cancel()
+                patcher = self.silent_reads()
+                patcher.start()
+                self.addCleanup(patcher.stop)
         with self.writes(during=stop_polling):
             with self.assertRaises(self.lifecycle.CommandRejected) as caught:
                 await self.charger.async_write("ac_charger_start_stop", 1)
@@ -646,6 +697,16 @@ class TestChargerStartStop(RetryCase):
                          {k: trace["polls"][0][k] for k in ("state", "power")})
         self.assertTrue(all(poll["after_seconds"] >= 0 for poll in trace["polls"]))
         self.assertNotIn(id(self.charger), self.endpoint.writes.observers)
+
+    def test_one_reading_can_show_charging_but_only_both_show_not_charging(self):
+        reached = self.lifecycle.charger_reached
+        for value, state, power, expected in (
+                (0, 5, None, True), (0, None, 7, True), (0, 2, None, None), (0, None, 0, None),
+                (0, 2, 0, False), (0, 2, 7, True),
+                (1, 5, None, False), (1, None, 7, False), (1, 2, None, None), (1, None, 0, None),
+                (1, 2, 0, True), (1, 5, 0, False), (1, None, None, None)):
+            with self.subTest(value=value, state=state, power=power):
+                self.assertIs(expected, reached(value, state, power))
 
     async def test_other_writes_get_no_state_record(self):
         self.polling()

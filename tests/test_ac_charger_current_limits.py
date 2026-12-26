@@ -114,6 +114,17 @@ class TestACChargerCurrentLimits(unittest.IsolatedAsyncioTestCase):
         await e.async_set_native_value(48)
         self.assertEqual(48, (await group.async_update())['ac_charger_output_current'])
 
+    async def test_fresh_check_needs_the_current_reading_too(self):
+        e = self.charger(32, 40)
+        e.coordinator.async_write_parameter = AsyncMock()
+        await e.async_set_native_value(16)
+        validate = e.coordinator.async_write_parameter.await_args.kwargs['validate']
+        fresh = {'ac_charger_output_current': 6, 'ac_charger_rated_current': 32,
+                 'ac_charger_input_breaker_rated_current': 40}
+        self.assertTrue(validate(fresh))
+        self.assertFalse(validate({**fresh, 'ac_charger_output_current': None}))
+        self.assertFalse(validate({**fresh, 'ac_charger_input_breaker_rated_current': None}))
+
     def test_other_numbers_keep_description_maximum(self):
         parent = self.scope['NumberEntity']
         parent.native_max_value = property(lambda e: e.entity_description.native_max_value)

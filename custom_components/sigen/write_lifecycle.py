@@ -41,11 +41,23 @@ CHARGER_START_WINDOW = 60.0
 #: the windows above can be checked against real chargers.
 CHARGER_TRACE_WINDOW = 60.0
 CHARGER_TRACE_POLLS = 30
+#: With no poll for this long, the check reads the charger's state itself,
+#: so a long scan interval cannot run out the window.
+CHARGER_STATE_INTERVAL = 2.0
 
 
-def charger_reached(value, state, power) -> bool:
-    """Whether a charger in `state` at `power` kW did what start/stop asked."""
-    charging = state == CHARGER_CHARGING or power >= CHARGER_POWER_THRESHOLD
+def charger_reached(value, state, power) -> bool | None:
+    """Whether a charger in `state` at `power` kW did what start/stop asked.
+
+    None when the readings that arrived cannot tell.
+    """
+    charging = (state == CHARGER_CHARGING
+                or (power is not None and power >= CHARGER_POWER_THRESHOLD))
+    if state is None or power is None:
+        # One reading can show charging, but only both show not charging.
+        if not charging:
+            return None
+        return value == 0
     return charging if value == 0 else not charging
 
 
@@ -139,36 +151,70 @@ class WriteAdmission:
         self._add_observer(group, record)
         return trace
 
-    async def _charger_watch(self, group, value, is_newest, may_resend):
-        """Watch the charger's polls after a lost start/stop.
+    async def _charger_watch(self, group, replies, value, is_current):
+        """Watch the charger's state after a lost start/stop.
 
-        True once a poll shows the charger did it, False if polls showed it
-        didn't within the window, None if no poll could tell or the command
-        was retired.
+        Uses the group's polls, and reads the state itself when no poll came
+        for a while. True once a reading shows the charger did it, False if
+        readings showed it didn't within the window, None if none could tell
+        or the command was retired.
         """
         window = CHARGER_START_WINDOW if value == 0 else CHARGER_STOP_WINDOW
         seen: asyncio.Queue = asyncio.Queue()
-
-        def record(values):
-            state, power = values.get(CHARGER_STATE), values.get(CHARGER_POWER)
-            if state is not None and power is not None:
-                seen.put_nowait((state, power))
         deadline = time.monotonic() + window
         observed = False
-        with self._observing(group, record):
+        with self._observing(group, seen.put_nowait):
             while (remaining := deadline - time.monotonic()) > 0:
-                if not is_newest() or not may_resend():
+                if not is_current():
                     return None
                 try:
-                    # Wake up now and then to notice a retired command.
-                    async with asyncio.timeout(min(remaining, 1.0)):
-                        state, power = await seen.get()
+                    async with asyncio.timeout(min(remaining, CHARGER_STATE_INTERVAL)):
+                        values = await seen.get()
                 except TimeoutError:
+                    values = await self._read_charger_state(group, replies, is_current)
+                if not is_current():
+                    return None
+                reached = charger_reached(
+                    value, values.get(CHARGER_STATE), values.get(CHARGER_POWER))
+                if reached is None:
                     continue
                 observed = True
-                if charger_reached(value, state, power):
+                if reached:
                     return True
         return False if observed else None
+
+    async def _read_charger_state(self, group, replies, is_current) -> dict:
+        """Read the charger's state and power directly; {} without a reply."""
+        from modbus_connection import ModbusConnectionError, ModbusTimeoutError
+        component = next((c for c in group._readable.values()
+                          if CHARGER_STATE in c.declared_fields), None)
+        if component is None:
+            return {}
+        fields = {name: component.resolved_fields[name] for name in (CHARGER_STATE, CHARGER_POWER)
+                  if name in component.resolved_fields}
+        start = min(f.address for f in fields.values())
+        count = max(f.address + f.count for f in fields.values()) - start
+        unit = component.modbus_unit
+        read = (unit.read_input_registers if component.register_space == "input"
+                else unit.read_holding_registers)
+        async with self.lock:
+            if not is_current():
+                return {}
+            connected = unit.connected
+            wait = max(replies.wait, CHARGER_WRITE_MIN_WAIT) if connected else None
+            replies.requests += 1
+            sent = time.perf_counter()
+            try:
+                async with asyncio.timeout(wait):
+                    words = list(await read(start, count))
+            except (TimeoutError, ModbusTimeoutError):
+                replies.timeouts += 1
+                return {}
+            except ModbusConnectionError:
+                return {}
+            replies.record_reply(time.perf_counter() - sent if connected else None)
+        return {name: f.field.decode(words[f.address - start:f.address - start + f.count])
+                for name, f in fields.items()}
 
     async def _charger_write(self, replies, component, register, value, track=None) -> bool:
         """Write once with the charger's short wait; False if no reply came.
@@ -188,9 +234,15 @@ class WriteAdmission:
         if track is not None:
             track(request)
         try:
+            # Shutdown may cancel this command; a request already on the wire
+            # finishes, and shutdown waits for it through `track`.
             async with asyncio.timeout(wait):
-                await request
-        except (TimeoutError, ModbusTimeoutError):
+                await asyncio.shield(request)
+        except TimeoutError:
+            request.cancel()
+            replies.write_timeouts += 1
+            return False
+        except ModbusTimeoutError:
             replies.write_timeouts += 1
             return False
         except ModbusExceptionError as ex:
@@ -222,7 +274,11 @@ class WriteAdmission:
                 replies, component, register, value, lost, watch, is_newest,
                 may_resend, release, track)
         release()
-        match = await self._charger_readback(replies, component, register, value, is_newest)
+
+        def is_current():
+            # Retired by a newer command, an identity change or shutdown.
+            return is_newest() and may_resend()
+        match = await self._charger_readback(replies, component, register, value, is_current)
         if match:
             replies.confirmed_by_readback += 1
             _LOGGER.info("AC charger applied %s without replying; confirmed by reading it back", register)
@@ -239,7 +295,7 @@ class WriteAdmission:
                 # A normal reply is the same success as for a first write.
                 replies.confirmed_after_resend += 1
                 return "acknowledged_after_resend", None
-        match = await self._charger_readback(replies, component, register, value, is_newest)
+        match = await self._charger_readback(replies, component, register, value, is_current)
         if match:
             replies.confirmed_after_resend += 1
             return "confirmed_after_resend", None
@@ -290,7 +346,7 @@ class WriteAdmission:
         return "not_applied", CommandRejected(
             "The AC charger kept charging", "charger_stop_not_applied")
 
-    async def _charger_readback(self, replies, component, register, value, is_newest):
+    async def _charger_readback(self, replies, component, register, value, is_current):
         """Read a lost write's register: True/False for match, None if unknown.
 
         The lock is taken per attempt, so queued commands and reads go first.
@@ -304,7 +360,7 @@ class WriteAdmission:
         deadline = time.monotonic() + CHARGER_READBACK_WINDOW
         while True:
             async with self.lock:
-                if not is_newest():
+                if not is_current():
                     return None
                 connected = unit.connected
                 wait = max(replies.wait, CHARGER_WRITE_MIN_WAIT) if connected else None
@@ -319,6 +375,8 @@ class WriteAdmission:
                         return None
                     continue
                 replies.record_reply(time.perf_counter() - sent if connected else None)
+                if not is_current():
+                    return None
                 return list(words) == list(expected)
 
     async def async_drain(self):
@@ -402,7 +460,8 @@ class WriteAdmission:
                         trace = self._start_trace(group)
 
                         def watch():
-                            return self._charger_watch(group, value, is_newest, may_resend)
+                            return self._charger_watch(
+                                group, replies, value, lambda: is_newest() and may_resend())
 
                     # Polls wait for each charger request on the wire, not for
                     # this whole command: its checks wait for polls.

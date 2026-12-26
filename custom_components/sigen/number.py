@@ -852,7 +852,8 @@ AC_CHARGER_NUMBERS = [
         # Checked again against the fresh limits if the charger read is still running.
         set_value_fn=lambda coordinator, identifier, value: coordinator.async_write_parameter(
             "ac_charger", identifier, "ac_charger_output_current", value,
-            validate=lambda values: ac_charger_current_allowed(values, value)),
+            validate=lambda values: values.get("ac_charger_output_current") is not None
+            and ac_charger_current_allowed(values, value)),
         entity_registry_enabled_default=False,
         mode=NumberMode.BOX,
     ),
