@@ -1863,12 +1863,39 @@
     },
     "power_limit_not_clearable": {
       "message": "Kan {entity_id} niet wissen. Alleen de vermogenslimieten voor ESS, PV, net en PCS kunnen worden gewist."
+    },
+    "config_entry_not_found": {
+      "message": "Er bestaat geen Sigenergy ESS-item met ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "Het Sigenergy ESS-item {config_entry_id} is niet geladen."
+    },
+    "invalid_pv_string_names": {
+      "message": "Het veld {field} moet serienummers van omvormers koppelen aan tabellen met PV-stringnummers en namen."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Vermogenslimiet wissen",
       "description": "Verwijdert de opgeslagen limiet voor ESS-laadvermogen, ESS-ontlaadvermogen, PV-vermogen, netafname, netteruglevering of PCS-vermogen, zodat er geen limiet is ingesteld."
+    },
+    "set_pv_string_names": {
+      "name": "Namen van PV-strings instellen",
+      "description": "Geeft PV-stringapparaten namen uit een andere integratie, zoals de mySigen-add-on. Een naam die je zelf aan een apparaat geeft, gaat altijd voor. Entiteit-ID's veranderen niet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installatie",
+          "description": "Het item van de Sigenergy ESS-installatie."
+        },
+        "names": {
+          "name": "Namen",
+          "description": "Namen per serienummer van de omvormer en PV-stringnummer. Elke vermelde omvormer krijgt precies deze namen; weggelaten strings, en een lege tabel, krijgen weer de standaardnaam."
+        },
+        "previous_names": {
+          "name": "Eerdere namen",
+          "description": "Namen die eerder als eigen naam van het apparaat zijn ingesteld. Is de eigen naam van een apparaat nog een daarvan, dan wordt die gewist zodat de nieuwe naam verschijnt."
+        }
+      }
     }
   }
 }

@@ -72,6 +72,7 @@ PLATFORMS = ["sensor", "switch", "select", "number", "binary_sensor", "button"]
 
 # Actions
 SERVICE_CLEAR_POWER_LIMIT = "clear_power_limit"
+SERVICE_SET_PV_STRING_NAMES = "set_pv_string_names"
 
 # Device types
 DEVICE_TYPE_NEW_PLANT = "new_plant"

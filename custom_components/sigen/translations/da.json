@@ -1891,12 +1891,39 @@
     },
     "power_limit_not_clearable": {
       "message": "Kan ikke rydde {entity_id}. Kun effektgrænserne for ESS, PV, nettet og PCS kan ryddes."
+    },
+    "config_entry_not_found": {
+      "message": "Der findes ingen Sigenergy ESS-post med ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "Sigenergy ESS-posten {config_entry_id} er ikke indlæst."
+    },
+    "invalid_pv_string_names": {
+      "message": "Feltet {field} skal knytte vekselretternes serienumre til tabeller med PV-strengnumre og navne."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Ryd effektgrænse",
       "description": "Fjern den gemte grænse for ESS-ladeeffekt, ESS-afladeeffekt, PV-effekt, netimport, neteksport eller PCS-effekt, så der ikke er nogen grænse indstillet."
+    },
+    "set_pv_string_names": {
+      "name": "Angiv navne på PV-strenge",
+      "description": "Giver PV-strengenheder navne fra en anden integration, f.eks. mySigen-tilføjelsen. Et navn, du selv giver en enhed, gælder altid. Enheds-ID'er ændres ikke.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlæg",
+          "description": "Sigenergy ESS-anlæggets post."
+        },
+        "names": {
+          "name": "Navne",
+          "description": "Navne pr. vekselretterens serienummer og PV-strengnummer. Hver angivet vekselretter får præcis disse navne; udeladte strenge og en tom tabel får standardnavnet igen."
+        },
+        "previous_names": {
+          "name": "Tidligere navne",
+          "description": "Navne, der tidligere er sat som enhedens eget navn. Hvor enhedens eget navn stadig er et af dem, ryddes det, så det nye navn vises."
+        }
+      }
     }
   }
 }
