@@ -45,8 +45,12 @@ class DeviceRegistry:
     def async_get(self, device_id_):
         return self.devices.get(device_id_)
 
-    def async_get_device(self, identifiers):
-        return next((d for d in self.devices.values() if d.identifiers & identifiers), None)
+    def async_get_device_by_identifier(self, identifier, config_entry_id):
+        # Only the lookup scoped to a config entry: async_get_device is
+        # deprecated (HA 2026.12) and stops working in 2027.8.
+        if config_entry_id != ENTRY:
+            return None
+        return next((d for d in self.devices.values() if identifier in d.identifiers), None)
 
     def async_update_device(self, device_id_, **changes):
         self.updates.append((device_id_, changes))

@@ -223,8 +223,9 @@ def apply_to_devices(
             continue
         inverter_device_id = device_id_fn(device_name)
         for pv_idx in range(1, count + 1):
-            device = device_registry.async_get_device(
-                identifiers={pv_string_identifier(entry_id, inverter_device_id, pv_idx)}
+            # Identifiers are unique per config entry only (HA 2026.10+).
+            device = device_registry.async_get_device_by_identifier(
+                pv_string_identifier(entry_id, inverter_device_id, pv_idx), entry_id
             )
             if device is None:
                 continue
