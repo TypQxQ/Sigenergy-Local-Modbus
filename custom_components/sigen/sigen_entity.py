@@ -5,6 +5,7 @@ import logging
 from typing import Any, Optional
 
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_registry import (
     RegistryEntryHider,
@@ -23,10 +24,12 @@ from .coordinator import SigenergyDataUpdateCoordinator
 from .device_registry_compat import parent_device_info
 from .entity_language import translated_entity_name
 from .common import (
+    ac_charger_control_values,
     generate_device_id,
     generate_unique_entity_id,
     get_entity_register_support,
 )
+from .pv_string_names import apply_to_device, default_pv_string_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -150,6 +153,59 @@ class SigenergyEntity(CoordinatorEntity):
             return self._language_suggested_object_id
         return super().suggested_object_id
 
+    def _supplied_pv_string_name(self) -> str | None:
+        """Return the name set by sigen.set_pv_string_names for this PV string."""
+        if self._pv_string_idx is None:
+            return None
+        names = getattr(self.coordinator, "pv_string_names", None)
+        if names is None:
+            return None
+        return names.name_for_inverter(
+            self.coordinator.data, self._device_name, self._pv_string_idx
+        )
+
+    def _is_registered(self) -> bool:
+        """Return whether this entity already has an entity registry entry."""
+        hass = getattr(self, "hass", None)
+        platform = getattr(self, "platform", None)
+        if hass is None or platform is None or self._attr_unique_id is None:
+            return False
+        return async_get_entity_registry(hass).async_get_entity_id(
+            platform.domain, platform.platform_name, self._attr_unique_id
+        ) is not None
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        """Return device info, with a supplied PV string name as default name.
+
+        Home Assistant builds a new entity's ID from its device's name, so an
+        entity that is not registered yet keeps "<inverter> PV<n>" here. The
+        supplied name is applied in async_added_to_hass.
+        """
+        info = self._attr_device_info
+        if info is None:
+            return None
+        name = self._supplied_pv_string_name()
+        if name is None or not self._is_registered():
+            return info
+        return DeviceInfo(**{**info, "name": name})
+
+    async def async_added_to_hass(self) -> None:
+        """Give a PV string device its supplied name once the entity is added."""
+        await super().async_added_to_hass()
+        if self._pv_string_idx is None:
+            return
+        names = getattr(self.coordinator, "pv_string_names", None)
+        if names is None or not names.names:
+            return
+        entry = self.registry_entry
+        wanted = self._supplied_pv_string_name() or default_pv_string_name(
+            self._device_name, self._pv_string_idx
+        )
+        apply_to_device(
+            dr.async_get(self.hass), entry.device_id if entry else None, wanted
+        )
+
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data and remove newly confirmed unsupported entities."""
@@ -225,7 +281,7 @@ class SigenergyEntity(CoordinatorEntity):
         elif self._device_type == DEVICE_TYPE_INVERTER:
             values = data.get("inverters", {}).get(self._device_name, {})
         elif self._device_type == DEVICE_TYPE_AC_CHARGER:
-            values = data.get("ac_chargers", {}).get(self._device_name, {})
+            values = ac_charger_control_values(data, self._device_name)
         elif self._device_type == DEVICE_TYPE_DC_CHARGER:
             name = self._device_name.replace(" DC Charger", "").strip()
             values = data.get("dc_chargers", {}).get(name, {})

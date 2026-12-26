@@ -1841,6 +1841,11 @@
     "command_expired": {"message": "Der Befehl ist abgelaufen. Er wurde nicht gesendet."},
     "command_invalidated": {"message": "Der Befehl ist nicht mehr gültig. Er wurde nicht gesendet."},
     "command_unknown": {"message": "Das Ergebnis ist unbekannt. Der Befehl könnte das Gerät erreicht haben. Keine automatische Wiederholung."},
+    "command_not_applied": {"message": "Das AC-Ladegerät hat den Wert nicht übernommen. Er wurde zweimal gesendet, und es meldet weiterhin den alten Wert."},
+    "command_unknown_after_resend": {"message": "Das Ergebnis ist unbekannt. Das AC-Ladegerät hat weder auf den Befehl noch auf eine automatische Wiederholung geantwortet, und der Wert konnte nicht zurückgelesen werden."},
+    "charger_start_not_applied": {"message": "Das AC-Ladegerät hat nicht mit dem Laden begonnen. Der Start wurde zweimal gesendet. Das Auto hat das Laden möglicherweise abgelehnt, zum Beispiel weil es voll, zeitgesteuert oder nicht bereit ist."},
+    "charger_stop_not_applied": {"message": "Das AC-Ladegerät lädt weiter. Der Stopp wurde zweimal gesendet."},
+    "charger_state_unknown_after_resend": {"message": "Das Ergebnis ist unbekannt. Das AC-Ladegerät hat weder auf den Befehl noch auf eine automatische Wiederholung geantwortet, und sein Zustand konnte nicht gelesen werden."},
     "command_unconfirmed": {"message": "Der Schreibbefehl wurde quittiert, aber kein neuer passender Messwert bestätigt."},
     "command_read_only": {"message": "Schreibzugriffe sind im schreibgeschützten Modus deaktiviert."},
     "command_ems_busy": {"message": "Zu viele EMS-Befehle sind aktiv. Der Schreibbefehl wurde nicht gesendet."},
@@ -1858,12 +1863,39 @@
     },
     "power_limit_not_clearable": {
       "message": "{entity_id} kann nicht gelöscht werden. Nur die Leistungsgrenzen für ESS, PV, Netz und PCS können gelöscht werden."
+    },
+    "config_entry_not_found": {
+      "message": "Es gibt keinen Sigenergy-ESS-Eintrag mit der ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "Der Sigenergy-ESS-Eintrag {config_entry_id} ist nicht geladen."
+    },
+    "invalid_pv_string_names": {
+      "message": "Das Feld {field} muss Seriennummern von Wechselrichtern auf Zuordnungen von PV-String-Nummern zu Namen abbilden."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Leistungsgrenze löschen",
       "description": "Entfernt die gespeicherte Grenze für ESS-Ladeleistung, ESS-Entladeleistung, PV-Leistung, Netzbezug, Netzeinspeisung oder PCS-Leistung, sodass keine Grenze gesetzt ist."
+    },
+    "set_pv_string_names": {
+      "name": "PV-String-Namen festlegen",
+      "description": "Gibt PV-String-Geräten Namen aus einer anderen Integration, etwa dem mySigen-Add-on. Ein Name, den du einem Gerät selbst gibst, hat immer Vorrang. Entitäts-IDs ändern sich nicht.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage",
+          "description": "Der Eintrag der Sigenergy-ESS-Anlage."
+        },
+        "names": {
+          "name": "Namen",
+          "description": "Namen je Seriennummer des Wechselrichters und PV-String-Nummer. Jeder aufgeführte Wechselrichter erhält genau diese Namen; ausgelassene Strings und eine leere Zuordnung erhalten wieder den Standardnamen."
+        },
+        "previous_names": {
+          "name": "Frühere Namen",
+          "description": "Namen, die früher als eigener Name des Geräts gesetzt wurden. Ist der eigene Name eines Geräts noch einer davon, wird er entfernt, damit der neue Name erscheint."
+        }
+      }
     }
   }
 }

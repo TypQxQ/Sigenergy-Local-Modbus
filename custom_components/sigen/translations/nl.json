@@ -1841,6 +1841,11 @@
     "command_expired": {"message": "De opdracht is verlopen. De schrijfactie is niet verzonden."},
     "command_invalidated": {"message": "De opdracht is niet meer geldig. De schrijfactie is niet verzonden."},
     "command_unknown": {"message": "Het resultaat is onbekend. De schrijfactie kan het apparaat hebben bereikt. Geen automatische nieuwe poging."},
+    "command_not_applied": {"message": "De lader heeft de waarde niet overgenomen. Deze is twee keer verzonden en de lader meldt nog steeds de oude waarde."},
+    "command_unknown_after_resend": {"message": "Het resultaat is onbekend. De lader reageerde niet op de schrijfactie en ook niet op één automatische herhaling, en de waarde kon niet worden teruggelezen."},
+    "charger_start_not_applied": {"message": "De AC-lader is niet begonnen met laden. De start is twee keer verzonden. De auto heeft het laden mogelijk geweigerd, bijvoorbeeld omdat hij vol, gepland of niet gereed is."},
+    "charger_stop_not_applied": {"message": "De AC-lader bleef laden. De stop is twee keer verzonden."},
+    "charger_state_unknown_after_resend": {"message": "Het resultaat is onbekend. De AC-lader reageerde niet op de opdracht en niet op één automatische herhaling, en de status kon niet worden gelezen."},
     "command_unconfirmed": {"message": "De schrijfactie is bevestigd, maar geen nieuwe overeenkomende uitlezing."},
     "command_read_only": {"message": "Schrijven is uitgeschakeld in de alleen-lezenmodus."},
     "command_ems_busy": {"message": "Er zijn te veel EMS-opdrachten actief. De schrijfactie is niet verzonden."},
@@ -1858,12 +1863,39 @@
     },
     "power_limit_not_clearable": {
       "message": "Kan {entity_id} niet wissen. Alleen de vermogenslimieten voor ESS, PV, net en PCS kunnen worden gewist."
+    },
+    "config_entry_not_found": {
+      "message": "Er bestaat geen Sigenergy ESS-item met ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "Het Sigenergy ESS-item {config_entry_id} is niet geladen."
+    },
+    "invalid_pv_string_names": {
+      "message": "Het veld {field} moet serienummers van omvormers koppelen aan tabellen met PV-stringnummers en namen."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Vermogenslimiet wissen",
       "description": "Verwijdert de opgeslagen limiet voor ESS-laadvermogen, ESS-ontlaadvermogen, PV-vermogen, netafname, netteruglevering of PCS-vermogen, zodat er geen limiet is ingesteld."
+    },
+    "set_pv_string_names": {
+      "name": "Namen van PV-strings instellen",
+      "description": "Geeft PV-stringapparaten namen uit een andere integratie, zoals de mySigen-add-on. Een naam die je zelf aan een apparaat geeft, gaat altijd voor. Entiteit-ID's veranderen niet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installatie",
+          "description": "Het item van de Sigenergy ESS-installatie."
+        },
+        "names": {
+          "name": "Namen",
+          "description": "Namen per serienummer van de omvormer en PV-stringnummer. Elke vermelde omvormer krijgt precies deze namen; weggelaten strings, en een lege tabel, krijgen weer de standaardnaam."
+        },
+        "previous_names": {
+          "name": "Eerdere namen",
+          "description": "Namen die eerder als eigen naam van het apparaat zijn ingesteld. Is de eigen naam van een apparaat nog een daarvan, dan wordt die gewist zodat de nieuwe naam verschijnt."
+        }
+      }
     }
   }
 }
