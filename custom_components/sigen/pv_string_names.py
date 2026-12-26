@@ -121,7 +121,9 @@ def keep_known(names: PVNames, inverters: Mapping[str, tuple[str, int]], field: 
         count = inverters[serial][1]
         kept = {}
         for pv_idx, name in strings.items():
-            if pv_idx > count:
+            # An unread string count says nothing about this string. Keep it,
+            # so a failed read never clears stored names.
+            if count and pv_idx > count:
                 _LOGGER.debug("Ignoring unknown PV string %s of inverter %s in %s",
                               pv_idx, serial, field)
                 continue

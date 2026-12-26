@@ -208,6 +208,13 @@ class TestSetPVStringNames(PlantTest):
         self.assertIn("UNKNOWN", text)
         self.assertIn("PV string 3", text)
 
+    async def test_unread_string_count_keeps_the_stored_names(self):
+        await self.call({SERIAL: {"1": "Rear roof", "2": "Garage"}})
+        del self.coordinator.data["inverters"]["Sigen Inverter"]["inverter_pv_string_count"]
+        await self.call({SERIAL: {"1": "Rear roof", "2": "Garage"}})
+        self.assertEqual({SERIAL: {1: "Rear roof", 2: "Garage"}}, self.names.names)
+        self.assertEqual(("Rear roof", "Garage"), (self.pv1.name, self.pv2.name))
+
     async def test_invalid_entry_raises_service_validation_error(self):
         cases = {
             "missing": ("config_entry_not_found", "nope"),
