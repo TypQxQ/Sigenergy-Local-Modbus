@@ -184,14 +184,20 @@ class WriteAdmission:
         return False if observed else None
 
     async def _read_charger_state(self, group, replies, is_current) -> dict:
-        """Read the charger's state and power directly; {} without a reply."""
-        from modbus_connection import ModbusConnectionError, ModbusTimeoutError
+        """Read the charger's state and power directly; {} without a reply.
+
+        A field the charger does not support is left out, so the other one
+        can still tell.
+        """
+        from modbus_connection import ModbusError, ModbusTimeoutError
         component = next((c for c in group._readable.values()
                           if CHARGER_STATE in c.declared_fields), None)
         if component is None:
             return {}
         fields = {name: component.resolved_fields[name] for name in (CHARGER_STATE, CHARGER_POWER)
-                  if name in component.resolved_fields}
+                  if name in component.resolved_fields and group.is_supported(name) is not False}
+        if not fields:
+            return {}
         start = min(f.address for f in fields.values())
         count = max(f.address + f.count for f in fields.values()) - start
         unit = component.modbus_unit
@@ -210,7 +216,8 @@ class WriteAdmission:
             except (TimeoutError, ModbusTimeoutError):
                 replies.timeouts += 1
                 return {}
-            except ModbusConnectionError:
+            except ModbusError:
+                # A lost link or a refused read: the polls may still tell.
                 return {}
             replies.record_reply(time.perf_counter() - sent if connected else None)
         return {name: f.field.decode(words[f.address - start:f.address - start + f.count])
@@ -291,7 +298,7 @@ class WriteAdmission:
             if not is_newest() or not may_resend():
                 return "outcome_unknown", lost
             _LOGGER.info("AC charger kept its old %s after a lost write; sending it once more", register)
-            if await self._charger_write(replies, component, register, value):
+            if await self._charger_write(replies, component, register, value, track):
                 # A normal reply is the same success as for a first write.
                 replies.confirmed_after_resend += 1
                 return "acknowledged_after_resend", None

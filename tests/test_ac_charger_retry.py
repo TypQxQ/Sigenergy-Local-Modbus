@@ -427,6 +427,31 @@ class TestChargerWrites(RetryCase):
         self.assertEqual(1, len([e for e in self.events if e[0] == "write"]))
         self.assertEqual(["outcome_unknown"], self.outcomes())
 
+    async def test_shutdown_waits_for_a_resend_on_the_wire(self):
+        answer = asyncio.Event()
+
+        async def write(address, value):
+            self.events.append(("write", value))
+            if len([e for e in self.events if e[0] == "write"]) == 1:
+                await asyncio.Event().wait()
+            await answer.wait()
+        with patch.object(self.unit, "write_register", write), self.readbacks():
+            command = asyncio.create_task(self.charger.async_write("current", 16))
+            while len([e for e in self.events if e[0] == "write"]) < 2:
+                await asyncio.sleep(0.01)
+            requests = set(self.charger._pending_requests)
+            self.assertEqual(1, len(requests))
+            for worker in list(self.endpoint.writes.local):
+                worker.cancel()
+            await asyncio.sleep(0)
+            request = next(iter(requests))
+            self.assertFalse(request.done())
+            answer.set()
+            await request
+            with self.assertRaises(asyncio.CancelledError):
+                await command
+        self.assertEqual(set(), self.charger._pending_requests)
+
     async def test_identity_change_during_readback_is_no_success(self):
         def retire():
             self.charger._command_epoch += 1
@@ -697,6 +722,31 @@ class TestChargerStartStop(RetryCase):
                          {k: trace["polls"][0][k] for k in ("state", "power")})
         self.assertTrue(all(poll["after_seconds"] >= 0 for poll in trace["polls"]))
         self.assertNotIn(id(self.charger), self.endpoint.writes.observers)
+
+    async def test_direct_read_skips_an_unsupported_power_register(self):
+        self.charger._field_support["state"]["ac_charger_charging_power"] = False
+        self.set_state(RESERVING)
+        reads = []
+        read = self.unit.read_input_registers
+
+        async def record(address, count):
+            reads.append((address, count))
+            return await read(address, count)
+        with self.writes(1), patch.object(self.unit, "read_input_registers", record):
+            await self.charger.async_write("ac_charger_start_stop", 0)
+        # The state alone shows that it is charging.
+        self.assertEqual(["confirmed_by_state"], self.outcomes())
+        self.assertTrue(reads)
+        self.assertEqual({(600, 1)}, set(reads))
+
+    async def test_refused_direct_read_leaves_the_outcome_unknown(self):
+        from modbus_connection.exceptions import ModbusExceptionError
+        with self.writes(), patch.object(
+                self.unit, "read_input_registers",
+                side_effect=ModbusExceptionError.from_code(4, "device failure")):
+            with self.assertRaises(ModbusTimeoutError):
+                await self.charger.async_write("ac_charger_start_stop", 1)
+        self.assertEqual(["outcome_unknown"], self.outcomes())
 
     def test_one_reading_can_show_charging_but_only_both_show_not_charging(self):
         reached = self.lifecycle.charger_reached
