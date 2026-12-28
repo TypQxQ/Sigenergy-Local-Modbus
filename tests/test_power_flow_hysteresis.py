@@ -65,6 +65,15 @@ class TestHysteresis(unittest.TestCase):
         entity.coordinator.data['plant'][source]=kw
         return entity.is_on
 
+    def test_missing_power_is_unknown_with_hysteresis_disabled(self):
+        for key in ("plant_battery_charging", "plant_battery_discharging",
+                    "plant_importing_from_grid", "plant_exporting_to_grid"):
+            with self.subTest(key=key):
+                entity = self.entity(key)
+                self.assertIsNone(entity.is_on)
+                self.assertIsNone(self.reading(entity, None))
+                self.assertIs(self.reading(entity, 0), False)
+
     def test_disabled_keeps_the_existing_ten_watt_behavior(self):
         entity=self.entity('plant_importing_from_grid')
         for power,expected in ((0,False),(.010,False),(.011,True),(.02,True),(-.1,False)):
