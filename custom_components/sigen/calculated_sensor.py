@@ -34,7 +34,7 @@ from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.history import state_changes_during_period
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_VALUES_TO_INIT, DEFAULT_MIN_INTEGRATION_TIME, DEVICE_TYPE_PLANT
+from .const import CONF_VALUES_TO_INIT, DEFAULT_MIN_INTEGRATION_TIME, DEVICE_TYPE_INVERTER, DEVICE_TYPE_PLANT
 from .modbusregisterdefinitions import ENUM_SENSOR_STATES, enum_sensor_options
 
 from .common import (
@@ -439,6 +439,7 @@ class SigenergyCalculations:
         coordinator_data: Optional[Dict[str, Any]],
         energy_key: str,
         log_prefix: str,
+        hub=None,
     ) -> Optional[Decimal]:
         """Helper function to calculate total energy across all inverters for a given key."""
         if coordinator_data is None or "inverters" not in coordinator_data:
@@ -458,37 +459,21 @@ class SigenergyCalculations:
             _LOGGER.debug("[%s] Inverter data is empty", log_prefix)
             return None # No inverters found
 
-        for inverter_name, inverter_data in inverters_data.items():
-            raw = inverter_data.get(energy_key)
-            if raw is None:
-                _LOGGER.debug(
-                    "[%s] Missing '%s' for inverter %s",
-                    log_prefix,
-                    energy_key,
-                    inverter_name,
-                )
+        # Only explicitly unsupported registers may be omitted from a total.
+        names = hub.inverter_connections if hub is not None else inverters_data
+        for inverter_name in names:
+            if hub is not None and hub.get_register_support(
+                DEVICE_TYPE_INVERTER, inverter_name, energy_key
+            ) is False:
                 continue
+            raw = (inverters_data.get(inverter_name) or {}).get(energy_key)
+            if raw is None:
+                return None
             energy_value = safe_decimal(raw)
-            if energy_value is not None:
-                try:
-                    total_energy += energy_value
-                    valid_sample_count += 1
-                except (ValueError, TypeError, InvalidOperation) as e:
-                    _LOGGER.warning(
-                        "[%s] Invalid energy value '%s' for key '%s' in inverter %s: %s",
-                        log_prefix,
-                        energy_value,
-                        energy_key,
-                        inverter_name,
-                        e
-                    )
-            else:
-                _LOGGER.debug(
-                    "[%s] Could not convert '%s' for inverter %s",
-                    log_prefix,
-                    raw,
-                    inverter_name,
-                )
+            if energy_value is None or not energy_value.is_finite():
+                return None
+            total_energy += energy_value
+            valid_sample_count += 1
 
         # All inverters offline/missing → report unavailable, not 0
         if valid_sample_count == 0:
@@ -537,7 +522,8 @@ class SigenergyCalculations:
         return SigenergyCalculations._calculate_total_inverter_energy(
             coordinator_data,
             "inverter_ess_daily_charge_energy",
-            "CS][Daily Batt Charge"
+            "CS][Daily Batt Charge",
+            (extra_params or {}).get("hub"),
         )
 
     @staticmethod
@@ -550,7 +536,8 @@ class SigenergyCalculations:
         return SigenergyCalculations._calculate_total_inverter_energy(
             coordinator_data,
             "inverter_ess_daily_discharge_energy",
-            "CS][Daily Batt Discharge"
+            "CS][Daily Batt Discharge",
+            (extra_params or {}).get("hub"),
         )
 
     @staticmethod
@@ -738,7 +725,8 @@ class SigenergyCalculations:
         return SigenergyCalculations._calculate_total_inverter_energy(
             coordinator_data,
             "inverter_daily_pv_energy",
-            "CS][Daily PV"
+            "CS][Daily PV",
+            (extra_params or {}).get("hub"),
         )
 
     @staticmethod
