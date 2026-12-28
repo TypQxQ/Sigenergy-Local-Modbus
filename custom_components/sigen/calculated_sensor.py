@@ -9,7 +9,6 @@ from decimal import Decimal, InvalidOperation
 from enum import Enum
 from math import isfinite
 from time import monotonic
-from functools import partial
 from typing import Any, Dict, Optional, TYPE_CHECKING
 
 from homeassistant.components.sensor import (
@@ -869,7 +868,13 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         return self._last_reset_date != current_date
 
     async def _get_lifetime_value_at_midnight(self) -> Optional[Decimal]:
-        """Find the value in effect at midnight or the first usable reading shortly after."""
+        """Get the lifetime value from history at the start of today.
+        
+        Approach:
+        1. Look for a state at midnight (±30 minutes window)
+        2. If not found, look for a state one hour before midnight (23:00 ±30 minutes)
+        3. If not available, return None to use current reading (daily = 0 at startup)
+        """
         try:
             # Get the coordinator data to determine which register to look up
             extra_params = getattr(self.entity_description, 'extra_params', None)
@@ -919,31 +924,119 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                     _LOGGER.debug("[%s] Recorder not available", self.entity_id)
                 return None
             
-            # Include the preceding state even when the counter was unchanged
-            # overnight. Start before midnight to include a change exactly at 00:00.
-            target = dt_util.as_utc(midnight_today)
-            end = min(dt_util.as_utc(now), target + timedelta(minutes=30))
-            history = await recorder_instance.async_add_executor_job(
-                partial(state_changes_during_period, include_start_time_state=True),
-                self.hass,
-                target - timedelta(minutes=30),
-                end,
-                source_entity_id,
+            # Primary: Look for state at midnight (±30 minutes window)
+            start_time = midnight_today - timedelta(minutes=30)  # 23:30
+            end_time = min(now, midnight_today + timedelta(minutes=30))
+            
+            if self.log_this_entity:
+                _LOGGER.debug(
+                    "[%s] Looking for %s state at midnight between %s and %s", 
+                    self.entity_id, source_entity_id, start_time, end_time
+                )
+            
+            result = await self._query_history_for_midnight_value(
+                recorder_instance, source_entity_id, start_time, end_time, midnight_today, "midnight"
             )
-            baseline = None
-            for state in history.get(source_entity_id, []):
-                if state.last_updated > end:
-                    continue
-                value = energy_in_kwh(state.state, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
-                if state.last_updated <= target:
-                    # Recorder returns chronological states, including unavailable.
-                    baseline = value
-                elif baseline is None and value is not None:
-                    return value
-            return baseline
-        except Exception as ex:
-            _LOGGER.warning("[%s] Error reading midnight history: %s", self.entity_id, ex)
+            
+            if result is not None:
+                return result
+            
+            # Fallback: Look for state around 23:00 (1 hour before midnight) - ±30 minutes window
+            target_time = midnight_today - timedelta(hours=1)  # 23:00
+            start_time = target_time - timedelta(minutes=30)   # 22:30
+            end_time = target_time + timedelta(minutes=30)     # 23:30
+            
+            if self.log_this_entity:
+                _LOGGER.debug(
+                    "[%s] No midnight value found, looking for %s state around 23:00 between %s and %s", 
+                    self.entity_id, source_entity_id, start_time, end_time
+                )
+            
+            result = await self._query_history_for_midnight_value(
+                recorder_instance, source_entity_id, start_time, end_time, target_time, "23:00 fallback"
+            )
+            
+            if result is not None:
+                return result
+            
+            # No history found - this is fine, will use current reading (daily = 0 at startup)
+            if self.log_this_entity:
+                _LOGGER.debug(
+                    "[%s] No state found at midnight or 23:00 for %s, will use current reading", 
+                    self.entity_id, source_entity_id
+                )
             return None
+            
+        except Exception as ex:
+            _LOGGER.warning(
+                "[%s] Error getting midnight value from history: %s", 
+                self.entity_id, ex
+            )
+            return None
+
+    async def _query_history_for_midnight_value(
+        self, recorder_instance, source_entity_id: str, start_time, end_time, 
+        target_time, phase_name: str
+    ) -> Optional[Decimal]:
+        """Query history and find the state closest to the target time."""
+        try:
+            states_dict = await recorder_instance.async_add_executor_job(
+                state_changes_during_period,
+                self.hass,
+                dt_util.as_utc(start_time),
+                dt_util.as_utc(end_time),
+                source_entity_id
+            )
+            
+            if not states_dict or source_entity_id not in states_dict:
+                return None
+            
+            states = states_dict[source_entity_id]
+            if not states:
+                return None
+            
+            # Find the state closest to the target time
+            closest_state = None
+            target_value = None
+            closest_time_diff = None
+            
+            for state in states:
+                if state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, None):
+                    continue
+                    
+                value = energy_in_kwh(state.state, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+                if value is None:
+                    continue
+
+                time_diff = abs((state.last_reported - target_time).total_seconds())
+                
+                if closest_time_diff is None or time_diff < closest_time_diff:
+                    closest_state = state
+                    target_value = value
+                    closest_time_diff = time_diff
+            
+            if closest_state is None:
+                return None
+            
+            if self.log_this_entity:
+                _LOGGER.info(
+                    "[%s] Found %s value: %s at %s (diff: %d seconds)", 
+                    self.entity_id, 
+                    phase_name,
+                    target_value,
+                    closest_state.last_reported,
+                    closest_time_diff or 0
+                )
+            
+            return target_value
+            
+        except Exception as ex:
+            _LOGGER.warning(
+                "[%s] Error in %s query: %s", 
+                self.entity_id, phase_name, ex
+            )
+            return None
+
 
     def _get_lifetime_value(self) -> Optional[Decimal]:
         """Get the current lifetime value from coordinator data."""
@@ -1036,19 +1129,12 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         """Update sensor value from coordinator data."""
         current_lifetime = self._get_lifetime_value()
         
-        # A reconnect zero cannot establish a baseline or invalidate history
-        # while we are still waiting for the first usable reading.
-        if current_lifetime == 0 and self._daily_value is None and self._start_of_day_lifetime != 0:
-            return
-
         if current_lifetime is None:
             if self.log_this_entity:
                 _LOGGER.debug("[%s] No lifetime value available", self.entity_id)
             return
         
-        # A first usable reading can arrive after setup.
-        if self._start_of_day_lifetime is None:
-            self._reset_daily_calculation(current_lifetime)
+        # Calculate daily value (will return None if not initialized yet)
         daily_value = self._calculate_daily_value(current_lifetime)
         
         if daily_value is not None:
@@ -1143,14 +1229,59 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                     self.entity_id, e
                 )
 
-        # A missing snapshot, a stale date and a missing baseline all need
-        # today's history. It can be available before the first live poll.
-        if self._should_reset_for_new_day() or self._start_of_day_lifetime is None:
-            self._start_of_day_lifetime = await self._get_lifetime_value_at_midnight()
-            self._last_reset_date = self._get_current_date_str()
-            # A baseline alone is not a daily reading. Publishing zero here
-            # would turn a later recovery into a second TOTAL_INCREASING cycle.
-            self._daily_value = None
+        # Check if midnight has passed since last update or if we need to initialize start-of-day
+        current_lifetime = self._get_lifetime_value()
+        
+        if self._should_reset_for_new_day():
+            if current_lifetime is not None:
+                self._reset_daily_calculation(current_lifetime)
+                if self.log_this_entity:
+                    _LOGGER.info(
+                        "[%s] Reset due to date change on startup", 
+                        self.entity_id
+                    )
+        elif self._start_of_day_lifetime is None and current_lifetime is not None:
+            # First time setup - try to get the start-of-day value from history
+            try:
+                midnight_value = await self._get_lifetime_value_at_midnight()
+                if midnight_value is not None:
+                    self._start_of_day_lifetime = midnight_value
+                    self._last_reset_date = self._get_current_date_str()
+                    # Calculate initial daily value
+                    if current_lifetime >= midnight_value:
+                        self._daily_value = current_lifetime - midnight_value
+                    else:
+                        # Handle potential rollover
+                        _LOGGER.warning(
+                            "[%s] Current lifetime (%s) < midnight value (%s), treating as rollover",
+                            self.entity_id, current_lifetime, midnight_value
+                        )
+                        self._daily_value = Decimal("0.0")
+                        self._start_of_day_lifetime = current_lifetime
+                    
+                    if self.log_this_entity:
+                        _LOGGER.info(
+                            "[%s] Initialized from history: start_of_day=%s, current=%s, daily=%s", 
+                            self.entity_id, 
+                            self._start_of_day_lifetime,
+                            current_lifetime,
+                            self._daily_value
+                        )
+                else:
+                    # Fallback to current value as start of day
+                    self._reset_daily_calculation(current_lifetime)
+                    if self.log_this_entity:
+                        _LOGGER.info(
+                            "[%s] No history found, using current value as start-of-day: %s", 
+                            self.entity_id, current_lifetime
+                        )
+                        
+            except Exception as ex:
+                _LOGGER.warning(
+                    "[%s] Error during history initialization, using current value: %s", 
+                    self.entity_id, ex
+                )
+                self._reset_daily_calculation(current_lifetime)
 
         # Set up midnight reset scheduling
         self._setup_midnight_reset()
