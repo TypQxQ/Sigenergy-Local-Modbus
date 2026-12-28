@@ -25,12 +25,6 @@ def form_field_names(form):
 
 
 async def main():
-    from custom_components.sigen.calculated_sensor import SigenergyCalculations
-
-    for offset, expected in ((330, "GMT+5:30"), (345, "GMT+5:45"), (-210, "GMT-3:30"),
-                             (-30, "GMT-0:30"), (60, "GMT+1"), (0, "GMT+0"), (None, None)):
-        assert SigenergyCalculations.minutes_to_gmt(offset) == expected
-
     setup = SigenergyConfigFlow()
     setup.flow_id = "sigen-setup-smoke"
     setup.handler = DOMAIN
@@ -66,4 +60,7 @@ async def main():
 
 
 if __name__ == "__main__":
+    import unittest
+
     asyncio.run(main())
+    unittest.main(module=None, argv=["unittest", "discover", "-s", "tests", "-p", "ha_test_*.py"])
