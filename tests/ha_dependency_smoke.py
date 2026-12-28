@@ -91,4 +91,7 @@ async def main():
 
 
 if __name__ == "__main__":
+    import unittest
+
     asyncio.run(main())
+    unittest.main(module=None, argv=["unittest", "discover", "-s", "tests", "-p", "ha_test_*.py"])
