@@ -2,11 +2,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "Anslut till Sigenergy energilagringssystem",
-        "description": "Konfigurera ett Sigenergy energilagringssystem för övervakning och styrning via Home Assistant.\n\nKontrollera att Sigenergy-systemet är anslutet till samma nätverk som Home Assistant och att installatören har aktiverat Modbus."
+        "title": "Anslut till Sigenergys energilagringssystem",
+        "description": "Konfigurera ett energilagringssystem från Sigenergy för övervakning och styrning via Home Assistant.\n\nKontrollera att Sigenergy-systemet är anslutet till samma nätverk som Home Assistant och att installatören har aktiverat Modbus."
       },
       "dhcp_plant_config": {
-        "title": "Konfigurera Sigenergy-anläggning",
+        "title": "Konfigurera Sigenergy-anläggningen",
         "description": "En ny Sigenergy-enhet upptäcktes på {ip_address}. Välj inställningar:",
         "data": {
           "read_only": "Skrivskyddat läge"
@@ -23,13 +23,13 @@
         }
       },
       "plant_config": {
-        "title": "Konfigurera Sigenergy-anläggning",
+        "title": "Konfigurera Sigenergy-anläggningen",
         "description": "Konfigurera en ny Sigenergy-anläggning för övervakning och styrning via Home Assistant. Anläggningens Modbus-ID sätts automatiskt till 247.",
         "data": {
-          "host": "Adress (huvudväxelriktarens IP-adress)",
+          "host": "Huvudväxelriktarens IP-adress",
           "port": "Port (standard: 502)",
           "inverter_slave_ids": "Växelriktarens enhets-ID (standard: 1)",
-          "ac_charger_slave_ids": "Enhets-ID:n för AC-laddare (kommaseparerade; lämna tomt om inga finns)",
+          "ac_charger_slave_ids": "Enhets-ID:n för AC-laddare (ange flera med kommatecken eller lämna tomt)",
           "dc_charger_slave_ids": "ID:n för växelriktare med DC-laddare (kommaseparerade)",
           "scan_interval": "Uppdateringsintervall (sekunder)",
           "read_only": "Skrivskyddat läge",
@@ -57,23 +57,23 @@
         "title": "Konfigurera Sigenergy-växelriktare",
         "description": "Konfigurera ytterligare en Sigenergy-växelriktare i samma anläggning.",
         "data": {
-          "host": "Adress (växelriktarens IP-adress)",
+          "host": "Växelriktarens IP-adress",
           "port": "Port (standard: 502)",
           "slave_id": "Enhets-ID (1–246)"
         }
       },
       "ac_charger_config": {
-        "title": "Konfigurera Sigenergy AC-laddare",
-        "description": "Konfigurera en Sigenergy AC-laddare. Ange adress och port för Modbus-servern (huvudväxelriktaren) samt AC-laddarens enhets-ID.",
+        "title": "Konfigurera AC-laddare från Sigenergy",
+        "description": "Konfigurera en AC-laddare från Sigenergy. Ange adress och port för Modbus-servern (huvudväxelriktaren) samt AC-laddarens enhets-ID.",
         "data": {
-          "host": "Adress (AC-laddarens IP-adress)",
+          "host": "AC-laddarens IP-adress",
           "port": "Port (standard: 502)",
           "slave_id": "Enhets-ID (1–246)"
         }
       },
       "dc_charger_config": {
-        "title": "Konfigurera Sigenergy DC-laddare",
-        "description": "Konfigurera en Sigenergy DC-laddare som är ansluten till den valda växelriktaren."
+        "title": "Konfigurera DC-laddare från Sigenergy",
+        "description": "Konfigurera en DC-laddare från Sigenergy som är ansluten till den valda växelriktaren."
       },
       "reconfigure": {
         "title": "Ändra inställningar för Sigenergy-system",
@@ -144,16 +144,16 @@
         "description": "De ackumulerade energivärdena ersätts när du skickar formuläret.\n\nAnge värden i kWh.",
         "data": {
           "sensor.sigen_plant_accumulated_pv_energy": "Anläggningens ackumulerade solenergi",
-          "sensor.sigen_plant_accumulated_consumed_energy": "Anläggningens ackumulerade förbrukade energi",
-          "sensor.sigen_plant_accumulated_grid_import_energy": "Anläggningens ackumulerade importerade energi",
-          "sensor.sigen_plant_accumulated_grid_export_energy": "Anläggningens ackumulerade exporterade energi"
+          "sensor.sigen_plant_accumulated_consumed_energy": "Anläggningens totala energiförbrukning",
+          "sensor.sigen_plant_accumulated_grid_import_energy": "Anläggningens totala nätimport",
+          "sensor.sigen_plant_accumulated_grid_export_energy": "Anläggningens totala nätexport"
         }
       },
       "plant_config": {
         "title": "Ändra inställningar för Sigenergy-anläggning",
         "description": "Ändra anslutningsuppgifter och uppdateringsintervall för anläggningen.",
         "data": {
-          "host": "Adress (IP-adress)",
+          "host": "IP-adress",
           "port": "Port",
           "read_only": "Skrivskyddat läge",
           "scan_interval": "Uppdateringsintervall (sekunder)",
@@ -168,23 +168,23 @@
         "description": "Ändra anslutningsuppgifter för växelriktaren eller ta bort den från anläggningen.",
         "data": {
           "remove_device": "Ta bort denna växelriktare",
-          "host": "Adress (IP-adress)",
+          "host": "IP-adress",
           "port": "Port",
           "slave_id": "Enhets-ID"
         }
       },
       "ac_charger_config": {
-        "title": "Ändra inställningar för Sigenergy AC-laddare",
+        "title": "Ändra inställningar för AC-laddaren",
         "description": "Ändra anslutningsuppgifter för AC-laddaren eller ta bort den från anläggningen.",
         "data": {
           "remove_device": "Ta bort denna AC-laddare",
-          "host": "Adress (IP-adress)",
+          "host": "IP-adress",
           "port": "Port",
           "slave_id": "Enhets-ID"
         }
       },
       "dc_charger_config": {
-        "title": "Ändra inställningar för Sigenergy DC-laddare",
+        "title": "Ändra inställningar för DC-laddaren",
         "description": "Ta bort DC-laddaren från den tillhörande växelriktaren.",
         "data": {
           "remove_device": "Ta bort denna DC-laddare"
@@ -195,7 +195,7 @@
         "description": "Ändra listan med enhets-ID:n för Sigenergy-systemet.",
         "data": {
           "inverter_slave_ids": "Växelriktarens enhets-ID (standard: 1)",
-          "ac_charger_slave_ids": "Enhets-ID:n för AC-laddare (kommaseparerade; lämna tomt om inga finns)",
+          "ac_charger_slave_ids": "Enhets-ID:n för AC-laddare (ange flera med kommatecken eller lämna tomt)",
           "dc_charger_slave_ids": "ID:n för växelriktare med DC-laddare (kommaseparerade)"
         }
       },
@@ -211,7 +211,7 @@
       },
       "power_flow_settings": {
         "title": "Effektflödesindikatorer",
-        "description": "Valfri filtrering endast för binära indikatorer. Effekt- och energivärden påverkas inte.",
+        "description": "Hysteres gäller bara indikatorer som visar på eller av. Effekt- och energivärden påverkas inte.",
         "data": {
           "power_flow_hysteresis": "Aktivera hysteres",
           "power_flow_on_w": "Slå på över (W)",
@@ -239,7 +239,7 @@
       "must_be_at_least_1": "Uppdateringsintervallet måste vara minst 1 sekund.",
       "invalid_entity_name_language": "Välj ett språk som stöds eller Automatiskt.",
       "device_address_in_use": "Detta enhets-ID används redan på samma värd och port. Välj ett annat ID eller en annan anslutning.",
-      "invalid_power_flow_thresholds": "Ange giltiga gränser där avslag är lägre än tillslag."
+      "invalid_power_flow_thresholds": "Frånslagsgränsen måste vara lägre än tillslagsgränsen."
     },
     "abort": {
       "already_configured": "Detta Sigenergy-system är redan konfigurerat.",
@@ -294,13 +294,13 @@
     },
     "sensor": {
       "plant_daily_grid_import_energy": {
-        "name": "Daglig importerad energi från elnätet"
+        "name": "Dagens nätimport"
       },
       "plant_daily_grid_export_energy": {
-        "name": "Daglig exporterad energi till elnätet"
+        "name": "Dagens nätexport"
       },
       "plant_daily_third_party_inverter_energy_from_lifetime": {
-        "name": "Daglig energi från extern växelriktare"
+        "name": "Dagens produktion från extern växelriktare"
       },
       "power": {
         "name": "Effekt"
@@ -324,25 +324,25 @@
         }
       },
       "plant_photovoltaic_power": {
-        "name": "Soleffekt"
+        "name": "Sammanlagd soleffekt"
       },
       "plant_grid_import_power": {
-        "name": "Importerad effekt från elnätet"
+        "name": "Importeffekt från elnätet"
       },
       "plant_grid_export_power": {
-        "name": "Exporterad effekt till elnätet"
+        "name": "Exporteffekt till elnätet"
       },
       "plant_consumed_power": {
-        "name": "Förbrukad effekt"
+        "name": "Förbrukningseffekt"
       },
       "plant_daily_pv_energy": {
-        "name": "Daglig solenergi"
+        "name": "Dagens solel från anläggningens växelriktare"
       },
       "plant_daily_battery_charge_energy": {
-        "name": "Daglig laddenergi till batteriet"
+        "name": "Dagens laddenergi till batteriet"
       },
       "plant_daily_battery_discharge_energy": {
-        "name": "Daglig urladdningsenergi från batteriet"
+        "name": "Dagens urladdningsenergi från batteriet"
       },
       "inverter_startup_time": {
         "name": "Starttid"
@@ -357,7 +357,7 @@
         "name": "Ackumulerad energi"
       },
       "pv_string_daily_energy": {
-        "name": "Daglig energi"
+        "name": "Dagens energi"
       },
       "modbus_max_data_fetch_time": {
         "name": "Längsta Modbus-hämtningstid sedan omstart"
@@ -379,10 +379,10 @@
         }
       },
       "plant_grid_sensor_active_power": {
-        "name": "Aktiv effekt vid elnätet"
+        "name": "Aktiv effekt vid nätanslutningen"
       },
       "plant_grid_sensor_reactive_power": {
-        "name": "Reaktiv effekt vid elnätet"
+        "name": "Reaktiv effekt vid nätanslutningen"
       },
       "plant_on_off_grid_status": {
         "name": "Nätanslutningsstatus",
@@ -403,22 +403,22 @@
         "name": "Batteriets laddningsnivå"
       },
       "plant_phase_a_active_power": {
-        "name": "Fas A aktiv effekt"
+        "name": "Aktiv effekt, fas A"
       },
       "plant_phase_b_active_power": {
-        "name": "Fas B aktiv effekt"
+        "name": "Aktiv effekt, fas B"
       },
       "plant_phase_c_active_power": {
-        "name": "Fas C aktiv effekt"
+        "name": "Aktiv effekt, fas C"
       },
       "plant_phase_a_reactive_power": {
-        "name": "Fas A reaktiv effekt"
+        "name": "Reaktiv effekt, fas A"
       },
       "plant_phase_b_reactive_power": {
-        "name": "Fas B reaktiv effekt"
+        "name": "Reaktiv effekt, fas B"
       },
       "plant_phase_c_reactive_power": {
-        "name": "Fas C reaktiv effekt"
+        "name": "Reaktiv effekt, fas C"
       },
       "plant_general_alarm1": {
         "name": "Allmänt larm 1",
@@ -687,7 +687,7 @@
           "alarm_reason": {
             "name": "Orsak",
             "state": {
-              "all_bits_set": "Alla bitar är satta; larmets betydelse är okänd"
+              "all_bits_set": "Alla bitar är satta. Larmets betydelse är okänd."
             }
           }
         }
@@ -711,7 +711,7 @@
         "name": "Reaktiv effekt"
       },
       "plant_sigen_photovoltaic_power": {
-        "name": "Sigen-soleffekt"
+        "name": "Egen soleffekt"
       },
       "plant_third_party_photovoltaic_power": {
         "name": "Soleffekt från extern växelriktare"
@@ -720,68 +720,68 @@
         "name": "Batterieffekt"
       },
       "plant_available_max_active_power": {
-        "name": "Tillgänglig maximal aktiv effekt"
+        "name": "Högsta tillgängliga aktiva effekt"
       },
       "plant_available_min_active_power": {
-        "name": "Tillgänglig minimal aktiv effekt"
+        "name": "Lägsta tillgängliga aktiva effekt"
       },
       "plant_available_max_reactive_power": {
-        "name": "Tillgänglig maximal reaktiv effekt"
+        "name": "Högsta tillgängliga reaktiva effekt"
       },
       "plant_available_min_reactive_power": {
-        "name": "Tillgänglig minimal reaktiv effekt"
+        "name": "Lägsta tillgängliga reaktiva effekt"
       },
       "plant_ess_available_max_charging_power": {
-        "name": "Tillgänglig maximal laddeffekt"
+        "name": "Högsta tillgängliga laddeffekt"
       },
       "plant_ess_available_max_discharging_power": {
-        "name": "Tillgänglig maximal urladdningseffekt"
+        "name": "Högsta tillgängliga urladdningseffekt"
       },
       "plant_running_state": {
         "name": "Driftstatus",
         "state": {
           "standby": "Viloläge",
           "running": "I drift",
-          "fault": "Fel",
+          "fault": "Feltillstånd",
           "shutdown": "Avstängd",
           "environmental_abnormality": "Avvikande omgivningsförhållanden"
         }
       },
       "plant_grid_sensor_phase_a_current": {
-        "name": "Elnät fas A ström"
+        "name": "Ström, elnätets fas A"
       },
       "plant_grid_sensor_phase_b_current": {
-        "name": "Elnät fas B ström"
+        "name": "Ström, elnätets fas B"
       },
       "plant_grid_sensor_phase_c_current": {
-        "name": "Elnät fas C ström"
+        "name": "Ström, elnätets fas C"
       },
       "plant_grid_sensor_phase_a_voltage": {
-        "name": "Elnät fas A spänning"
+        "name": "Spänning, elnätets fas A"
       },
       "plant_grid_sensor_phase_b_voltage": {
-        "name": "Elnät fas B spänning"
+        "name": "Spänning, elnätets fas B"
       },
       "plant_grid_sensor_phase_c_voltage": {
-        "name": "Elnät fas C spänning"
+        "name": "Spänning, elnätets fas C"
       },
       "plant_grid_sensor_phase_a_active_power": {
-        "name": "Elnät fas A aktiv effekt"
+        "name": "Aktiv effekt, elnätets fas A"
       },
       "plant_grid_sensor_phase_b_active_power": {
-        "name": "Elnät fas B aktiv effekt"
+        "name": "Aktiv effekt, elnätets fas B"
       },
       "plant_grid_sensor_phase_c_active_power": {
-        "name": "Elnät fas C aktiv effekt"
+        "name": "Aktiv effekt, elnätets fas C"
       },
       "plant_grid_sensor_phase_a_reactive_power": {
-        "name": "Elnät fas A reaktiv effekt"
+        "name": "Reaktiv effekt, elnätets fas A"
       },
       "plant_grid_sensor_phase_b_reactive_power": {
-        "name": "Elnät fas B reaktiv effekt"
+        "name": "Reaktiv effekt, elnätets fas B"
       },
       "plant_grid_sensor_phase_c_reactive_power": {
-        "name": "Elnät fas C reaktiv effekt"
+        "name": "Reaktiv effekt, elnätets fas C"
       },
       "plant_ess_rated_charging_power": {
         "name": "Batteriets märkladdeffekt"
@@ -790,10 +790,10 @@
         "name": "Batteriets märkurladdningseffekt"
       },
       "plant_ess_available_max_charging_capacity": {
-        "name": "Tillgänglig maximal laddkapacitet"
+        "name": "Högsta tillgängliga laddkapacitet"
       },
       "plant_ess_available_max_discharging_capacity": {
-        "name": "Tillgänglig maximal urladdningskapacitet"
+        "name": "Högsta tillgängliga urladdningskapacitet"
       },
       "plant_ess_rated_energy_capacity": {
         "name": "Nominell energikapacitet"
@@ -820,10 +820,10 @@
         "name": "Total solproduktion"
       },
       "plant_daily_consumed_energy": {
-        "name": "Daglig lastförbrukning"
+        "name": "Dagens energiförbrukning"
       },
       "plant_accumulated_consumed_energy": {
-        "name": "Total lastförbrukning"
+        "name": "Total energiförbrukning"
       },
       "plant_smart_load_1_total_consumption": {
         "name": "[Smart last 1] Total förbrukning"
@@ -985,10 +985,10 @@
         "name": "Total urladdningsenergi via DC-laddare"
       },
       "plant_accumulated_grid_import_energy": {
-        "name": "Total importerad energi"
+        "name": "Total nätimport"
       },
       "plant_accumulated_grid_export_energy": {
-        "name": "Total exporterad energi"
+        "name": "Total nätexport"
       },
       "plant_total_energy_output_of_oil_fueled_generator": {
         "name": "Total energi från bränsledriven generator"
@@ -1030,13 +1030,13 @@
         "name": "Batteriets märkurladdningseffekt"
       },
       "inverter_ess_daily_charge_energy": {
-        "name": "Daglig laddenergi"
+        "name": "Dagens laddenergi"
       },
       "inverter_ess_accumulated_charge_energy": {
         "name": "Total laddenergi"
       },
       "inverter_ess_daily_discharge_energy": {
-        "name": "Daglig urladdningsenergi"
+        "name": "Dagens urladdningsenergi"
       },
       "inverter_ess_accumulated_discharge_energy": {
         "name": "Total urladdningsenergi"
@@ -1046,7 +1046,7 @@
         "state": {
           "standby": "Viloläge",
           "running": "I drift",
-          "fault": "Fel",
+          "fault": "Feltillstånd",
           "shutdown": "Avstängd",
           "environmental_abnormality": "Avvikande omgivningsförhållanden"
         }
@@ -1329,22 +1329,22 @@
         "name": "Huvudspänning C–A"
       },
       "inverter_phase_a_voltage": {
-        "name": "Fas A spänning"
+        "name": "Spänning, fas A"
       },
       "inverter_phase_b_voltage": {
-        "name": "Fas B spänning"
+        "name": "Spänning, fas B"
       },
       "inverter_phase_c_voltage": {
-        "name": "Fas C spänning"
+        "name": "Spänning, fas C"
       },
       "inverter_phase_a_current": {
-        "name": "Fas A ström"
+        "name": "Ström, fas A"
       },
       "inverter_phase_b_current": {
-        "name": "Fas B ström"
+        "name": "Ström, fas B"
       },
       "inverter_phase_c_current": {
-        "name": "Fas C ström"
+        "name": "Ström, fas C"
       },
       "inverter_power_factor": {
         "name": "Effektfaktor"
@@ -1380,10 +1380,10 @@
         "name": "Återläst börvärde för effektfaktor"
       },
       "inverter_daily_pv_energy": {
-        "name": "Daglig solenergi"
+        "name": "Dagens solel"
       },
       "inverter_accumulated_pv_energy": {
-        "name": "Total solenergi"
+        "name": "Total solel"
       },
       "ac_charger_system_state": {
         "name": "Systemstatus",
@@ -1394,7 +1394,7 @@
           "preparing": "Förbereder",
           "ev_ready": "Fordon redo",
           "charging": "Laddar",
-          "fault": "Fel",
+          "fault": "Feltillstånd",
           "error": "Fel"
         }
       },
@@ -1555,7 +1555,7 @@
           "occupied": "Upptagen",
           "preparing_comm": "Förbereder kommunikation",
           "charging": "Laddar",
-          "fault": "Fel",
+          "fault": "Feltillstånd",
           "scheduled": "Schemalagd",
           "ended": "Avslutad",
           "charger_unavailable": "Otillgänglig",
@@ -1624,40 +1624,40 @@
         "name": "Effektgräns för PCS-import"
       },
       "plant_phase_a_active_power_fixed_target": {
-        "name": "Fas A fast börvärde för aktiv effekt"
+        "name": "Fast börvärde för aktiv effekt, fas A"
       },
       "plant_phase_b_active_power_fixed_target": {
-        "name": "Fas B fast börvärde för aktiv effekt"
+        "name": "Fast börvärde för aktiv effekt, fas B"
       },
       "plant_phase_c_active_power_fixed_target": {
-        "name": "Fas C fast börvärde för aktiv effekt"
+        "name": "Fast börvärde för aktiv effekt, fas C"
       },
       "plant_phase_a_reactive_power_fixed_target": {
-        "name": "Fas A fast börvärde för reaktiv effekt"
+        "name": "Fast börvärde för reaktiv effekt, fas A"
       },
       "plant_phase_b_reactive_power_fixed_target": {
-        "name": "Fas B fast börvärde för reaktiv effekt"
+        "name": "Fast börvärde för reaktiv effekt, fas B"
       },
       "plant_phase_c_reactive_power_fixed_target": {
-        "name": "Fas C fast börvärde för reaktiv effekt"
+        "name": "Fast börvärde för reaktiv effekt, fas C"
       },
       "plant_phase_a_active_power_percentage_target": {
-        "name": "Fas A börvärde för aktiv effekt i procent"
+        "name": "Börvärde för aktiv effekt i procent, fas A"
       },
       "plant_phase_b_active_power_percentage_target": {
-        "name": "Fas B börvärde för aktiv effekt i procent"
+        "name": "Börvärde för aktiv effekt i procent, fas B"
       },
       "plant_phase_c_active_power_percentage_target": {
-        "name": "Fas C börvärde för aktiv effekt i procent"
+        "name": "Börvärde för aktiv effekt i procent, fas C"
       },
       "plant_phase_a_qs_ratio_target": {
-        "name": "Fas A Q/S-förhållande"
+        "name": "Q/S-förhållande, fas A"
       },
       "plant_phase_b_qs_ratio_target": {
-        "name": "Fas B Q/S-förhållande"
+        "name": "Q/S-förhållande, fas B"
       },
       "plant_phase_c_qs_ratio_target": {
-        "name": "Fas C Q/S-förhållande"
+        "name": "Q/S-förhållande, fas C"
       },
       "plant_backup_soc": {
         "name": "Batteriets reservladdningsnivå"
@@ -1738,13 +1738,13 @@
         "name": "Maximal urladdningseffektgräns"
       },
       "plant_ess_preheating_tou_start_time": {
-        "name": "Batteriförvärmning TOU-period {slot} starttid"
+        "name": "Starttid för batteriförvärmning, TOU-period {slot}"
       },
       "plant_ess_preheating_tou_end_time": {
-        "name": "Batteriförvärmning TOU-period {slot} sluttid"
+        "name": "Sluttid för batteriförvärmning, TOU-period {slot}"
       },
       "plant_ess_preheating_tou_target_power": {
-        "name": "Batteriförvärmning TOU-period {slot} börvärde för effekt"
+        "name": "Effektbörvärde för batteriförvärmning, TOU-period {slot}"
       }
     },
     "select": {
@@ -1836,7 +1836,7 @@
   },
   "exceptions": {
     "command_superseded": {
-      "message": "Skrivningen bekräftades, men ett nyare kommando ersatte den före återläsningsbekräftelsen."
+      "message": "Enheten kvitterade skrivningen, men ett nyare kommando ersatte den innan värdet kunde läsas tillbaka."
     },
     "command_rejected": {
       "message": "Enheten avvisade skrivningen."
@@ -1845,7 +1845,7 @@
       "message": "Kommandokön är full. Skrivningen skickades inte."
     },
     "command_expired": {
-      "message": "Kommandot hann bli för gammalt. Skrivningen skickades inte."
+      "message": "Tidsgränsen för kommandot löpte ut. Skrivningen skickades inte."
     },
     "command_invalidated": {
       "message": "Kommandot gäller inte längre. Skrivningen skickades inte."
@@ -1863,16 +1863,16 @@
       "message": "Laddaren började inte ladda. Starten skickades två gånger. Bilen kan ha nekat laddning, till exempel för att den är full, schemalagd eller inte redo."
     },
     "charger_stop_not_applied": {
-      "message": "Laddaren fortsatte ladda. Stoppet skickades två gånger."
+      "message": "Laddningen fortsatte trots att stoppkommandot skickades två gånger."
     },
     "charger_state_unknown_after_resend": {
       "message": "Resultatet är okänt. Laddaren svarade varken på kommandot eller på en automatisk omsändning, och dess läge kunde inte läsas."
     },
     "command_unconfirmed": {
-      "message": "Skrivningen kvitterades, men kunde inte bekräftas med en ny matchande avläsning."
+      "message": "Enheten kvitterade skrivningen, men en ny avläsning kunde inte bekräfta värdet."
     },
     "command_read_only": {
-      "message": "Skrivningar är avstängda i skrivskyddat läge."
+      "message": "Det går inte att skriva till enheten i skrivskyddat läge."
     },
     "command_ems_busy": {
       "message": "För många EMS-kommandon är aktiva. Skrivningen skickades inte."
@@ -1881,10 +1881,10 @@
       "message": "Kan inte ställa in laddströmmen på {value} A. Ange ett värde mellan 6 och {maximum} A."
     },
     "invalid_reactive_power_gradient": {
-      "message": "Det går inte att ställa den reaktiva effektgradienten till {value} %/s. Använd ett värde mellan 0 och 5 %/s."
+      "message": "Det går inte att ställa in ändringshastigheten för reaktiv effekt på {value} %/s. Ange ett värde mellan 0 och 5 %/s."
     },
     "invalid_pcc_power_factor": {
-      "message": "Kan inte sätta PCC-effektfaktorn till {value}. Ange -0,999 till -0,8, eller 0,8 till 1."
+      "message": "Det går inte att ställa in effektfaktorn i anslutningspunkten (PCC) på {value}. Ange ett värde från -0,999 till -0,8 eller från 0,8 till 1."
     },
     "coordinator_unavailable": {
       "message": "Det går inte att styra {entity_id}: mätdata saknas."
@@ -1899,7 +1899,7 @@
       "message": "Sigenergy ESS-posten {config_entry_id} är inte inläst."
     },
     "invalid_pv_string_names": {
-      "message": "Fältet {field} måste koppla växelriktarnas serienummer till kartor med PV-strängnummer och namn."
+      "message": "Ange strängnummer och namn per växelriktare i fältet {field}. Använd växelriktarens serienummer som nyckel."
     }
   },
   "services": {
@@ -1908,20 +1908,20 @@
       "description": "Tar bort den lagrade gränsen för batteriets laddning, batteriets urladdning, solcellseffekt, nätimport, nätexport eller PCS-effekt så att ingen gräns är inställd."
     },
     "set_pv_string_names": {
-      "name": "Ange namn på PV-strängar",
-      "description": "Ger PV-strängenheter namn från en annan integration, till exempel mySigen-tillägget. Ett namn du själv ger en enhet gäller alltid. Entitets-ID ändras inte.",
+      "name": "Namnge solcellssträngar",
+      "description": "Ger solcellssträngarna namn från en annan integration, till exempel mySigen-tillägget. Dina egna enhetsnamn har företräde. Entitets-ID:n ändras inte.",
       "fields": {
         "config_entry_id": {
           "name": "Anläggning",
-          "description": "Sigenergy ESS-anläggningens post."
+          "description": "Konfigurationspost för Sigenergy ESS-anläggningen."
         },
         "names": {
           "name": "Namn",
-          "description": "Namn per växelriktarens serienummer och PV-strängnummer. Varje växelriktare som anges får exakt dessa namn; strängar som utelämnas, och en tom karta, får tillbaka standardnamnet."
+          "description": "Ange namnen per serienummer och strängnummer. För varje angiven växelriktare återgår utelämnade strängar till standardnamnet. Ett tomt objekt för en växelriktare återställer alla dess strängnamn."
         },
         "previous_names": {
           "name": "Tidigare namn",
-          "description": "Namn som tidigare satts som enhetens eget namn. Där enhetens eget namn fortfarande är ett av dem rensas det så att det nya namnet syns."
+          "description": "Tidigare enhetsnamn. Om enheten fortfarande har något av dessa namn tas det bort så att det nya namnet visas."
         }
       }
     }
