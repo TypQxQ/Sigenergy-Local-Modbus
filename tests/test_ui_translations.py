@@ -157,10 +157,20 @@ class TestUICatalogues(unittest.TestCase):
             "state_attributes"]["alarm_codes"]["state"]["bit_0"])
 
     def test_action_names_and_fields_match_existing_service_contracts(self):
-        # clear_power_limit is the only action and takes no fields.
-        self.assertEqual({"clear_power_limit"}, set(self.en["services"]))
-        for item in self.en["services"].values():
-            self.assertEqual(set(), set(item.get("fields", {})))
+        # clear_power_limit takes no fields; set_pv_string_names has the
+        # three fields the mySigen add-on is built against.
+        import yaml
+        described = yaml.safe_load((P / "services.yaml").read_text(encoding="utf-8"))
+        expected = {"clear_power_limit": set(),
+                    "set_pv_string_names": {"config_entry_id", "names", "previous_names"}}
+        self.assertEqual(set(expected), set(self.en["services"]))
+        for name, fields in expected.items():
+            self.assertEqual(fields, set(self.en["services"][name].get("fields", {})))
+            self.assertEqual(fields, set(described[name].get("fields", {})))
+        fields = described["set_pv_string_names"]["fields"]
+        self.assertTrue(fields["config_entry_id"]["required"])
+        self.assertTrue(fields["names"]["required"])
+        self.assertFalse(fields["previous_names"]["required"])
 
     def test_every_described_action_is_registered(self):
         # Descriptions without a registration are invisible in Home Assistant
@@ -180,11 +190,18 @@ class TestUICatalogues(unittest.TestCase):
                 keywords = {k.arg: k.value.value for k in node.keywords
                             if isinstance(k.value, ast.Constant)}
                 registered[name] = keywords["entity_domain"]
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "async_register"
+                    and ast.unparse(node.func.value) == "hass.services"):
+                registered[constants[node.args[1].id]] = None
         described = yaml.safe_load((P / "services.yaml").read_text(encoding="utf-8"))
         self.assertEqual(set(registered), set(described))
         self.assertEqual(set(registered), set(self.en["services"]))
         for name, domain in registered.items():
-            self.assertEqual(domain, described[name]["target"]["entity"]["domain"])
+            if domain is None:
+                self.assertNotIn("target", described[name])
+            else:
+                self.assertEqual(domain, described[name]["target"]["entity"]["domain"])
 
 
 class TestAlarmDetailBehavior(unittest.TestCase):

@@ -1849,6 +1849,21 @@
     "command_unknown": {
       "message": "Resultatet er ukjent. Skrivingen kan ha nådd enheten. Ingen automatisk gjentakelse ble utført."
     },
+    "command_not_applied": {
+      "message": "Laderen tok ikke i bruk verdien. Den ble sendt to ganger, og laderen rapporterer fortsatt den gamle verdien."
+    },
+    "command_unknown_after_resend": {
+      "message": "Resultatet er ukjent. Laderen svarte verken på skrivingen eller på én automatisk gjentakelse, og verdien kunne ikke leses tilbake."
+    },
+    "charger_start_not_applied": {
+      "message": "AC-laderen begynte ikke å lade. Starten ble sendt to ganger. Bilen kan ha avvist lading, for eksempel fordi den er full, planlagt eller ikke klar."
+    },
+    "charger_stop_not_applied": {
+      "message": "AC-laderen fortsatte å lade. Stoppet ble sendt to ganger."
+    },
+    "charger_state_unknown_after_resend": {
+      "message": "Resultatet er ukjent. AC-laderen svarte verken på kommandoen eller på en automatisk gjentakelse, og tilstanden kunne ikke leses."
+    },
     "command_unconfirmed": {
       "message": "Skrivingen ble kvittert, men kunne ikke bekreftes med en ny samsvarende avlesning."
     },
@@ -1872,12 +1887,39 @@
     },
     "power_limit_not_clearable": {
       "message": "Kan ikke fjerne {entity_id}. Bare effektgrensene for ESS, PV, nettet og PCS kan fjernes."
+    },
+    "config_entry_not_found": {
+      "message": "Det finnes ingen Sigenergy ESS-oppføring med ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "Sigenergy ESS-oppføringen {config_entry_id} er ikke lastet inn."
+    },
+    "invalid_pv_string_names": {
+      "message": "Feltet {field} må knytte vekselretternes serienumre til tabeller med PV-strengnumre og navn."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Fjern effektgrense",
       "description": "Fjerner den lagrede grensen for ESS-ladeeffekt, ESS-utladingseffekt, PV-effekt, nettimport, netteksport eller PCS-effekt, slik at ingen grense er satt."
+    },
+    "set_pv_string_names": {
+      "name": "Angi navn på PV-strenger",
+      "description": "Gir PV-strengenheter navn fra en annen integrasjon, for eksempel mySigen-tillegget. Et navn du selv gir en enhet, gjelder alltid. Entitets-ID-er endres ikke.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlegg",
+          "description": "Oppføringen for Sigenergy ESS-anlegget."
+        },
+        "names": {
+          "name": "Navn",
+          "description": "Navn per vekselretterens serienummer og PV-strengnummer. Hver vekselretter som er oppført, får nøyaktig disse navnene; strenger som er utelatt, og en tom tabell, får standardnavnet tilbake."
+        },
+        "previous_names": {
+          "name": "Tidligere navn",
+          "description": "Navn som tidligere er satt som enhetens eget navn. Der enhetens eget navn fortsatt er ett av dem, fjernes det slik at det nye navnet vises."
+        }
+      }
     }
   }
 }

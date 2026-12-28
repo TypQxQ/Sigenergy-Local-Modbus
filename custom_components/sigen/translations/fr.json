@@ -1841,6 +1841,11 @@
     "command_expired": {"message": "La commande a expiré. L’écriture n’a pas été envoyée."},
     "command_invalidated": {"message": "La commande n’est plus valide. L’écriture n’a pas été envoyée."},
     "command_unknown": {"message": "Le résultat est inconnu. L’écriture peut avoir atteint l’appareil. Aucun nouvel essai automatique."},
+    "command_not_applied": {"message": "La borne n’a pas appliqué la valeur. Elle a été envoyée deux fois et la borne indique toujours l’ancienne valeur."},
+    "command_unknown_after_resend": {"message": "Le résultat est inconnu. La borne n’a répondu ni à l’écriture ni à un renvoi automatique, et la valeur n’a pas pu être relue."},
+    "charger_start_not_applied": {"message": "La borne AC n'a pas commencé la charge. Le démarrage a été envoyé deux fois. La voiture a peut-être refusé la charge, par exemple parce qu'elle est pleine, programmée ou pas prête."},
+    "charger_stop_not_applied": {"message": "La borne AC a continué la charge. L'arrêt a été envoyé deux fois."},
+    "charger_state_unknown_after_resend": {"message": "Le résultat est inconnu. La borne AC n'a répondu ni à la commande ni à un renvoi automatique, et son état n'a pas pu être lu."},
     "command_unconfirmed": {"message": "L’écriture a été acquittée, mais aucune nouvelle lecture correspondante n’a été confirmée."},
     "command_read_only": {"message": "Les écritures sont désactivées en lecture seule."},
     "command_ems_busy": {"message": "Trop de commandes EMS sont actives. L’écriture n’a pas été envoyée."},
@@ -1858,12 +1863,39 @@
     },
     "power_limit_not_clearable": {
       "message": "Impossible d’effacer {entity_id}. Seules les limites de puissance ESS, PV, réseau et PCS peuvent être effacées."
+    },
+    "config_entry_not_found": {
+      "message": "Aucune entrée Sigenergy ESS n’a l’ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "L’entrée Sigenergy ESS {config_entry_id} n’est pas chargée."
+    },
+    "invalid_pv_string_names": {
+      "message": "Le champ {field} doit associer les numéros de série des onduleurs à des tables de numéros de chaîne PV et de noms."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Effacer la limite de puissance",
       "description": "Supprime la limite enregistrée de puissance de charge ESS, de décharge ESS, PV, d’import réseau, d’export réseau ou PCS afin qu’aucune limite ne soit définie."
+    },
+    "set_pv_string_names": {
+      "name": "Définir les noms des chaînes PV",
+      "description": "Donne aux appareils de chaîne PV des noms fournis par une autre intégration, comme le module mySigen. Un nom que vous donnez vous-même à un appareil reste toujours prioritaire. Les ID d’entité ne changent pas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation",
+          "description": "L’entrée de l’installation Sigenergy ESS."
+        },
+        "names": {
+          "name": "Noms",
+          "description": "Noms par numéro de série d’onduleur et numéro de chaîne PV. Chaque onduleur indiqué reçoit exactement ces noms ; les chaînes omises, et une table vide, reprennent le nom par défaut."
+        },
+        "previous_names": {
+          "name": "Noms précédents",
+          "description": "Noms définis auparavant comme nom propre de l’appareil. Si le nom propre d’un appareil est encore l’un d’eux, il est effacé pour que le nouveau nom s’affiche."
+        }
+      }
     }
   }
 }

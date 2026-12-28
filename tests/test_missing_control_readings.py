@@ -35,6 +35,9 @@ def load_controls():
     def execute(nodes, file):
         module = ast.Module(body=[ast.ImportFrom(module='__future__', names=[ast.alias(name='annotations')], level=0), *nodes], type_ignores=[])
         exec(compile(ast.fix_missing_locations(module), file, 'exec'), scope)
+    common = ast.parse((ROOT / 'common.py').read_text(encoding='utf-8'))
+    execute([n for n in common.body if isinstance(n, ast.FunctionDef) and n.name.startswith('ac_charger_')],
+            'common.py')
     base = ast.parse((ROOT / 'sigen_entity.py').read_text(encoding='utf-8'))
     cls = next(n for n in base.body if isinstance(n, ast.ClassDef) and n.name == 'SigenergyEntity')
     cls.bases = []

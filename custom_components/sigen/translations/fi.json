@@ -1841,6 +1841,11 @@
     "command_expired": {"message": "Komento vanheni. Kirjoitusta ei lähetetty."},
     "command_invalidated": {"message": "Komento ei ole enää voimassa. Kirjoitusta ei lähetetty."},
     "command_unknown": {"message": "Tulos on tuntematon. Kirjoitus on voinut saapua laitteelle. Automaattista uusintaa ei tehty."},
+    "command_not_applied": {"message": "Laturi ei ottanut arvoa käyttöön. Se lähetettiin kahdesti, ja laturi ilmoittaa yhä vanhan arvon."},
+    "command_unknown_after_resend": {"message": "Tulos on tuntematon. Laturi ei vastannut kirjoitukseen eikä yhteen automaattiseen uusintaan, eikä arvoa voitu lukea takaisin."},
+    "charger_start_not_applied": {"message": "AC-laturi ei aloittanut lataamista. Käynnistys lähetettiin kahdesti. Auto on ehkä kieltäytynyt latauksesta, esimerkiksi koska se on täynnä, ajastettu tai ei valmis."},
+    "charger_stop_not_applied": {"message": "AC-laturi jatkoi lataamista. Pysäytys lähetettiin kahdesti."},
+    "charger_state_unknown_after_resend": {"message": "Tulos on tuntematon. AC-laturi ei vastannut komentoon eikä yhteen automaattiseen uudelleenlähetykseen, eikä sen tilaa voitu lukea."},
     "command_unconfirmed": {"message": "Kirjoitus kuitattiin, mutta uutta vastaavaa lukemaa ei vahvistettu."},
     "command_read_only": {"message": "Kirjoitus on poistettu käytöstä vain luku -tilassa."},
     "command_ems_busy": {"message": "Liian monta EMS-komentoa on aktiivisena. Kirjoitusta ei lähetetty."},
@@ -1858,12 +1863,39 @@
     },
     "power_limit_not_clearable": {
       "message": "Kohteen {entity_id} rajaa ei voi poistaa. Vain ESS:n, aurinkosähkön, sähköverkon ja PCS:n tehorajat voi poistaa."
+    },
+    "config_entry_not_found": {
+      "message": "Sigenergy ESS -merkintää tunnuksella {config_entry_id} ei ole."
+    },
+    "config_entry_not_loaded": {
+      "message": "Sigenergy ESS -merkintää {config_entry_id} ei ole ladattu."
+    },
+    "invalid_pv_string_names": {
+      "message": "Kentän {field} on liitettävä invertterien sarjanumerot aurinkopaneeliketjujen numeroiden ja nimien taulukoihin."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Poista tehoraja",
       "description": "Poistaa tallennetun ESS:n lataustehon, ESS:n purkutehon, aurinkosähkötehon, verkosta oton, verkkoon syötön tai PCS:n tehon rajan, jolloin rajaa ei ole asetettu."
+    },
+    "set_pv_string_names": {
+      "name": "Aseta aurinkopaneeliketjujen nimet",
+      "description": "Antaa aurinkopaneeliketjujen laitteille nimet toisesta integraatiosta, kuten mySigen-lisäosasta. Laitteelle itse antamasi nimi on aina etusijalla. Entiteettitunnukset eivät muutu.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Laitos",
+          "description": "Sigenergy ESS -laitoksen merkintä."
+        },
+        "names": {
+          "name": "Nimet",
+          "description": "Nimet invertterin sarjanumeron ja ketjun numeron mukaan. Jokainen luetteloitu invertteri saa täsmälleen nämä nimet; pois jätetyt ketjut ja tyhjä taulukko palaavat oletusnimeen."
+        },
+        "previous_names": {
+          "name": "Aiemmat nimet",
+          "description": "Nimet, jotka on aiemmin asetettu laitteen omaksi nimeksi. Jos laitteen oma nimi on yhä jokin niistä, se poistetaan, jotta uusi nimi näkyy."
+        }
+      }
     }
   }
 }

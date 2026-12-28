@@ -1,6 +1,6 @@
 """AC current limits follow each charger's ratings, not a fixed 32 A (#479)."""
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import ANY, AsyncMock
 
 import test_missing_control_readings as controls
 from test_sigen_components import _load_sigen_module
@@ -32,7 +32,7 @@ class TestACChargerCurrentLimits(unittest.IsolatedAsyncioTestCase):
                 for value in (6, maximum):
                     await e.async_set_native_value(value)
                     e.coordinator.async_write_parameter.assert_awaited_with(
-                        'ac_charger', 'Charger', 'ac_charger_output_current', value)
+                        'ac_charger', 'Charger', 'ac_charger_output_current', value, validate=ANY)
                 e.coordinator.async_write_parameter.reset_mock()
                 for value in (5, maximum + 0.01, float('nan'), float('inf'), -float('inf'), True):
                     with self.assertRaises(controls.ControlError) as error:
@@ -106,12 +106,24 @@ class TestACChargerCurrentLimits(unittest.IsolatedAsyncioTestCase):
         e.coordinator.data['ac_chargers']['Charger'] = await group.async_update()
         self.assertEqual(48, e.native_max_value)
 
-        async def write(role, name, key, value):
+        async def write(role, name, key, value, validate):
+            self.assertTrue(validate(e.coordinator.data['ac_chargers']['Charger']))
             await group.async_write(key, value)
 
         e.coordinator.async_write_parameter = AsyncMock(side_effect=write)
         await e.async_set_native_value(48)
         self.assertEqual(48, (await group.async_update())['ac_charger_output_current'])
+
+    async def test_fresh_check_needs_the_current_reading_too(self):
+        e = self.charger(32, 40)
+        e.coordinator.async_write_parameter = AsyncMock()
+        await e.async_set_native_value(16)
+        validate = e.coordinator.async_write_parameter.await_args.kwargs['validate']
+        fresh = {'ac_charger_output_current': 6, 'ac_charger_rated_current': 32,
+                 'ac_charger_input_breaker_rated_current': 40}
+        self.assertTrue(validate(fresh))
+        self.assertFalse(validate({**fresh, 'ac_charger_output_current': None}))
+        self.assertFalse(validate({**fresh, 'ac_charger_input_breaker_rated_current': None}))
 
     def test_other_numbers_keep_description_maximum(self):
         parent = self.scope['NumberEntity']

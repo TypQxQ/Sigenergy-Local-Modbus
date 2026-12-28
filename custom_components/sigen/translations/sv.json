@@ -1853,6 +1853,21 @@
     "command_unknown": {
       "message": "Skrivningens resultat är okänt. Den kan ha nått enheten. Inget automatiskt återförsök gjordes."
     },
+    "command_not_applied": {
+      "message": "Laddaren tillämpade inte värdet. Det skickades två gånger, och laddaren rapporterar fortfarande det gamla värdet."
+    },
+    "command_unknown_after_resend": {
+      "message": "Skrivningens resultat är okänt. Laddaren svarade varken på skrivningen eller på ett automatiskt omförsök, och värdet kunde inte läsas tillbaka."
+    },
+    "charger_start_not_applied": {
+      "message": "Laddaren började inte ladda. Starten skickades två gånger. Bilen kan ha nekat laddning, till exempel för att den är full, schemalagd eller inte redo."
+    },
+    "charger_stop_not_applied": {
+      "message": "Laddaren fortsatte ladda. Stoppet skickades två gånger."
+    },
+    "charger_state_unknown_after_resend": {
+      "message": "Resultatet är okänt. Laddaren svarade varken på kommandot eller på en automatisk omsändning, och dess läge kunde inte läsas."
+    },
     "command_unconfirmed": {
       "message": "Skrivningen kvitterades, men kunde inte bekräftas med en ny matchande avläsning."
     },
@@ -1876,12 +1891,39 @@
     },
     "power_limit_not_clearable": {
       "message": "Det går inte att rensa {entity_id}. Bara effektgränserna för batteriet, solcellerna, elnätet och PCS kan rensas."
+    },
+    "config_entry_not_found": {
+      "message": "Det finns ingen Sigenergy ESS-post med ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "Sigenergy ESS-posten {config_entry_id} är inte inläst."
+    },
+    "invalid_pv_string_names": {
+      "message": "Fältet {field} måste koppla växelriktarnas serienummer till kartor med PV-strängnummer och namn."
     }
   },
   "services": {
     "clear_power_limit": {
       "name": "Rensa effektgräns",
       "description": "Tar bort den lagrade gränsen för batteriets laddning, batteriets urladdning, solcellseffekt, nätimport, nätexport eller PCS-effekt så att ingen gräns är inställd."
+    },
+    "set_pv_string_names": {
+      "name": "Ange namn på PV-strängar",
+      "description": "Ger PV-strängenheter namn från en annan integration, till exempel mySigen-tillägget. Ett namn du själv ger en enhet gäller alltid. Entitets-ID ändras inte.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anläggning",
+          "description": "Sigenergy ESS-anläggningens post."
+        },
+        "names": {
+          "name": "Namn",
+          "description": "Namn per växelriktarens serienummer och PV-strängnummer. Varje växelriktare som anges får exakt dessa namn; strängar som utelämnas, och en tom karta, får tillbaka standardnamnet."
+        },
+        "previous_names": {
+          "name": "Tidigare namn",
+          "description": "Namn som tidigare satts som enhetens eget namn. Där enhetens eget namn fortfarande är ett av dem rensas det så att det nya namnet syns."
+        }
+      }
     }
   }
 }

@@ -4,7 +4,6 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from modbus_connection import ModbusTcpParams, ModbusTimeoutError
 from modbus_connection.tmodbus import ModbusConnection
-from modbus_connection.pymodbus import ModbusConnection as PymodbusConnection
 from modbus_connection.model import Component, gauge
 from test_modbus_hub import _load_sigen_module
 
@@ -17,9 +16,6 @@ class Commands(Component):
 class TestWriteTCP(IsolatedAsyncioTestCase):
     async def test_lost_ack_recycles_without_resending(self):
         await self.exercise_backend(ModbusConnection)
-
-    async def test_pymodbus_lost_ack_is_not_replayed(self):
-        await self.exercise_backend(PymodbusConnection)
 
     async def exercise_backend(self, connection_class):
         frames=[]

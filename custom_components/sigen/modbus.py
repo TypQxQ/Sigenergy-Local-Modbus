@@ -52,7 +52,7 @@ from .const import (
     DEVICE_TYPE_INVERTER,
     DEVICE_TYPE_PLANT,
 )
-from .write_lifecycle import CommandRejected
+from .write_lifecycle import CHARGER_WRITE_MIN_WAIT, CommandRejected
 from .sigen_devices import PROBE_RETRY_DELAY, SigenergyACCharger, SigenergyInverter, SigenergyPlant
 from .sigen_devices import IDENTITY_REGISTERS, EndpointStopped, _EndpointWrites, _MAX_BLOCK_SPAN
 from .support_cache import SupportCache, device_cache_key
@@ -143,6 +143,12 @@ class _ChargerReplies:
         self.timeouts = 0
         self.recovered_reads = 0
         self.failed_reads = 0
+        self.write_requests = 0
+        self.write_timeouts = 0
+        self.confirmed_by_readback = 0
+        self.confirmed_by_state = 0
+        self.confirmed_after_resend = 0
+        self.not_applied = 0
         self.silent_update: int | None = None
         self._backoff: float | None = None
 
@@ -181,6 +187,13 @@ class _ChargerReplies:
             "recovered_reads": self.recovered_reads,
             "failed_reads": self.failed_reads,
             "reply_wait_seconds": self.wait,
+            "write_requests": self.write_requests,
+            "write_timeouts": self.write_timeouts,
+            "confirmed_by_readback": self.confirmed_by_readback,
+            "confirmed_by_state": self.confirmed_by_state,
+            "confirmed_after_resend": self.confirmed_after_resend,
+            "not_applied": self.not_applied,
+            "write_reply_wait_seconds": max(self.wait, CHARGER_WRITE_MIN_WAIT),
             "reply_latency_seconds": _latency_summary(self.latencies),
         }
 

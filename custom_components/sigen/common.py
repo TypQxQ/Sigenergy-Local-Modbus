@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from math import isfinite
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional, Callable, Dict, Literal
@@ -23,10 +24,44 @@ from .modbusregisterdefinitions import DCChargerRunningState
 _LOGGER = logging.getLogger(__name__)
 
 
+def ac_charger_control_values(data: Dict[str, Any], identifier: Optional[Any]) -> Dict[str, Any]:
+    """Return the charger readings that its controls use.
+
+    While a charger read is still running after the early publication of
+    the other devices, this is the charger's last completed reading, so its
+    controls stay usable (#450). It never authorizes a write by itself: a
+    command waits for the running read and checks the fresh values.
+    """
+    if identifier in data.get("_ac_chargers_waiting", ()):
+        return data.get("_ac_charger_last", {}).get(identifier, {})
+    return data.get("ac_chargers", {}).get(identifier, {})
+
+
 def ac_charger_command_available(data: Dict[str, Any], identifier: Optional[Any]) -> bool:
     """Return if AC charger start/stop commands should be exposed."""
-    state = data.get("ac_chargers", {}).get(identifier, {}).get("ac_charger_system_state")
+    state = ac_charger_control_values(data, identifier).get("ac_charger_system_state")
     return state is not None and state not in (0, 1)
+
+
+def ac_charger_max_current(values: Dict[str, Any]) -> float | None:
+    """Use both live S32/100 ratings; never guess a missing safe limit."""
+    limits = []
+    for key in ("ac_charger_rated_current", "ac_charger_input_breaker_rated_current"):
+        raw = values.get(key)
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            return None
+        # Reject nonfinite values, invalid ratings and the S32 invalid marker.
+        if not isfinite(raw) or not 6 <= raw < 0x7FFFFFFF / 100:
+            return None
+        limits.append(float(raw))
+    return min(limits)
+
+
+def ac_charger_current_allowed(values: Dict[str, Any], value: Any) -> bool:
+    """Whether `value` A is within the charger's live limits."""
+    maximum = ac_charger_max_current(values)
+    return (maximum is not None and not isinstance(value, bool)
+            and isinstance(value, (int, float)) and isfinite(value) and 6 <= value <= maximum)
 
 
 def dc_charger_command_available(data: Dict[str, Any], identifier: Optional[Any]) -> bool:

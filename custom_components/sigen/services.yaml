@@ -3,3 +3,21 @@ clear_power_limit:
     entity:
       integration: sigen
       domain: number
+
+set_pv_string_names:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sigen
+    names:
+      required: true
+      example: '{"SERIAL": {"1": "Rear roof", "2": "Garage"}}'
+      selector:
+        object:
+    previous_names:
+      required: false
+      example: '{"SERIAL": {"1": "Rear roof"}}'
+      selector:
+        object:
