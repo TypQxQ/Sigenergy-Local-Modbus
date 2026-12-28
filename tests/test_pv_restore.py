@@ -905,9 +905,17 @@ class EntityRestoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(timedelta(hours=24, minutes=30),
                          deadline.astimezone(UTC) - self.now.astimezone(UTC))
         self.now = deadline
+        first_timer = daily._cancel_midnight
+        count = len(daily._remove_callbacks)
         self.points[0].callback(deadline)
+        self.assertEqual(count, len(daily._remove_callbacks))
         self.assertEqual(Decimal(0), daily.native_value)
         self.assertEqual(deadline.astimezone(UTC), daily._last_integration_time)
+        replacement = daily._cancel_midnight
+        self.assertIsNot(replacement, first_timer)
+        self.assertFalse(replacement.cancelled)
+        await daily.async_will_remove_from_hass()
+        self.assertTrue(replacement.cancelled)
         self.points.clear()
         lifetime = self.entity()
         await lifetime.async_added_to_hass()
