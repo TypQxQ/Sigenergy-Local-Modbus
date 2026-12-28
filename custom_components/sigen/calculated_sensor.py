@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from enum import Enum
 from math import isfinite
 from time import monotonic
+from functools import partial
 from typing import Any, Dict, Optional, TYPE_CHECKING
 
 from homeassistant.components.sensor import (
@@ -917,10 +918,6 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 microsecond=0
             )
             
-            # If we're very close to midnight, look at yesterday's midnight
-            if (now - midnight_today).total_seconds() < 300:  # Within 5 minutes of midnight
-                midnight_today = midnight_today - timedelta(days=1)
-            
             # Get recorder instance
             recorder_instance = get_instance(self.hass)
             if not recorder_instance:
@@ -930,7 +927,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Primary: Look for state at midnight (±30 minutes window)
             start_time = midnight_today - timedelta(minutes=30)  # 23:30
-            end_time = midnight_today + timedelta(minutes=30)    # 00:30
+            end_time = min(now, midnight_today + timedelta(minutes=30))
             
             if self.log_this_entity:
                 _LOGGER.debug(
@@ -985,11 +982,11 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         """Query history and find the state closest to the target time."""
         try:
             states_dict = await recorder_instance.async_add_executor_job(
-                state_changes_during_period,
+                partial(state_changes_during_period, include_start_time_state=False),
                 self.hass,
-                start_time,
-                end_time,
-                source_entity_id
+                dt_util.as_utc(start_time),
+                dt_util.as_utc(end_time),
+                source_entity_id,
             )
             
             if not states_dict or source_entity_id not in states_dict:
@@ -1001,22 +998,26 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Find the state closest to the target time
             closest_state = None
+            target_value = None
             closest_time_diff = None
             
             for state in states:
                 if state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, None):
                     continue
                     
-                time_diff = abs((state.last_reported - target_time).total_seconds())
+                value = energy_in_kwh(state.state, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+                if value is None:
+                    continue
+                time_diff = abs((state.last_updated - target_time).total_seconds())
                 
                 if closest_time_diff is None or time_diff < closest_time_diff:
                     closest_state = state
+                    target_value = value
                     closest_time_diff = time_diff
             
             if closest_state is None:
                 return None
             
-            target_value = safe_decimal(closest_state.state)
             
             if self.log_this_entity:
                 _LOGGER.info(
@@ -1024,7 +1025,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                     self.entity_id, 
                     phase_name,
                     target_value,
-                    closest_state.last_reported,
+                    closest_state.last_updated,
                     closest_time_diff or 0
                 )
             
@@ -1232,15 +1233,9 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         # Check if midnight has passed since last update or if we need to initialize start-of-day
         current_lifetime = self._get_lifetime_value()
         
-        if self._should_reset_for_new_day():
-            if current_lifetime is not None:
-                self._reset_daily_calculation(current_lifetime)
-                if self.log_this_entity:
-                    _LOGGER.info(
-                        "[%s] Reset due to date change on startup", 
-                        self.entity_id
-                    )
-        elif self._start_of_day_lifetime is None and current_lifetime is not None:
+        if current_lifetime is not None and (
+            self._should_reset_for_new_day() or self._start_of_day_lifetime is None
+        ):
             # First time setup - try to get the start-of-day value from history
             try:
                 midnight_value = await self._get_lifetime_value_at_midnight()
