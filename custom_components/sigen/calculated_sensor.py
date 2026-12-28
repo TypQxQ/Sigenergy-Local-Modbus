@@ -817,6 +817,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
 
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_should_poll = False
+    _unrecorded_attributes = frozenset({"current_lifetime"})
 
     def __init__(
         self,
