@@ -97,8 +97,10 @@ class SigenergyCalculations:
         if minutes is None:
             return None
         try:
-            hours = int(minutes) // 60
-            return f"GMT{'+' if hours >= 0 else ''}{hours}"
+            offset = int(minutes)
+            hours, remainder = divmod(abs(offset), 60)
+            suffix = f":{remainder:02d}" if remainder else ""
+            return f"GMT{'-' if offset < 0 else '+'}{hours}{suffix}"
         except (ValueError, TypeError):
             return None
 
