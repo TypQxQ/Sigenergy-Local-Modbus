@@ -324,7 +324,7 @@
         }
       },
       "plant_photovoltaic_power": {
-        "name": "Sammanlagd soleffekt"
+        "name": "Total soleffekt inklusive externa växelriktare"
       },
       "plant_grid_import_power": {
         "name": "Importeffekt från elnätet"
@@ -336,7 +336,7 @@
         "name": "Förbrukningseffekt"
       },
       "plant_daily_pv_energy": {
-        "name": "Dagens solel från anläggningens växelriktare"
+        "name": "Dagens solproduktion från Sigenergys växelriktare"
       },
       "plant_daily_battery_charge_energy": {
         "name": "Dagens laddenergi till batteriet"
@@ -711,7 +711,7 @@
         "name": "Reaktiv effekt"
       },
       "plant_sigen_photovoltaic_power": {
-        "name": "Egen soleffekt"
+        "name": "Soleffekt från Sigenergy"
       },
       "plant_third_party_photovoltaic_power": {
         "name": "Soleffekt från extern växelriktare"
@@ -997,7 +997,7 @@
         "name": "Total laddenergi via AC-laddare"
       },
       "plant_total_generation_of_self_pv": {
-        "name": "Total egen solproduktion"
+        "name": "Total solproduktion från Sigenergy"
       },
       "inverter_model_type": {
         "name": "Modelltyp"
