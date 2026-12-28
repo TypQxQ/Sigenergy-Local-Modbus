@@ -1036,16 +1036,16 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         """Update sensor value from coordinator data."""
         current_lifetime = self._get_lifetime_value()
         
+        # A reconnect zero cannot establish a baseline or invalidate history
+        # while we are still waiting for the first usable reading.
+        if current_lifetime == 0 and self._daily_value is None and self._start_of_day_lifetime != 0:
+            return
+
         if current_lifetime is None:
             if self.log_this_entity:
                 _LOGGER.debug("[%s] No lifetime value available", self.entity_id)
             return
         
-        # A reconnect zero cannot establish a baseline or invalidate history
-        # while we are still waiting for the first usable reading.
-        if current_lifetime == 0 and self._last_lifetime_value is None and self._start_of_day_lifetime != 0:
-            return
-
         # A first usable reading can arrive after setup.
         if self._start_of_day_lifetime is None:
             self._reset_daily_calculation(current_lifetime)
