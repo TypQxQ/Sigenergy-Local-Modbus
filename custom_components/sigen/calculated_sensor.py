@@ -908,10 +908,6 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 microsecond=0
             )
             
-            # If we're very close to midnight, look at yesterday's midnight
-            if (now - midnight_today).total_seconds() < 300:  # Within 5 minutes of midnight
-                midnight_today = midnight_today - timedelta(days=1)
-            
             # Get recorder instance
             recorder_instance = get_instance(self.hass)
             if not recorder_instance:
@@ -921,7 +917,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Primary: Look for state at midnight (±30 minutes window)
             start_time = midnight_today - timedelta(minutes=30)  # 23:30
-            end_time = midnight_today + timedelta(minutes=30)    # 00:30
+            end_time = min(now, midnight_today + timedelta(minutes=30))
             
             if self.log_this_entity:
                 _LOGGER.debug(
@@ -978,8 +974,8 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             states_dict = await recorder_instance.async_add_executor_job(
                 state_changes_during_period,
                 self.hass,
-                start_time,
-                end_time,
+                dt_util.as_utc(start_time),
+                dt_util.as_utc(end_time),
                 source_entity_id
             )
             
@@ -992,22 +988,26 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Find the state closest to the target time
             closest_state = None
+            target_value = None
             closest_time_diff = None
             
             for state in states:
                 if state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, None):
                     continue
                     
+                value = energy_in_kwh(state.state, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+                if value is None:
+                    continue
+
                 time_diff = abs((state.last_reported - target_time).total_seconds())
                 
                 if closest_time_diff is None or time_diff < closest_time_diff:
                     closest_state = state
+                    target_value = value
                     closest_time_diff = time_diff
             
             if closest_state is None:
                 return None
-            
-            target_value = safe_decimal(closest_state.state)
             
             if self.log_this_entity:
                 _LOGGER.info(
