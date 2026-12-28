@@ -1954,6 +1954,7 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
         time_since_last = (now - self._last_integration_time).total_seconds()
 
         if time_since_last < DEFAULT_MIN_INTEGRATION_TIME:
+            self._schedule_max_sub_interval_exceeded_if_state_is_numeric(new_state)
             if self.log_this_entity:
                 _LOGGER.debug("Skipping integration for %s, interval too short: %.2fs", self.name, time_since_last)
             return
