@@ -1135,7 +1135,9 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 _LOGGER.debug("[%s] No lifetime value available", self.entity_id)
             return
         
-        # Calculate daily value (will return None if not initialized yet)
+        # A first usable reading can arrive after setup.
+        if self._start_of_day_lifetime is None:
+            self._reset_daily_calculation(current_lifetime)
         daily_value = self._calculate_daily_value(current_lifetime)
         
         if daily_value is not None:
@@ -1230,53 +1232,17 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                     self.entity_id, e
                 )
 
-        # Check if midnight has passed since last update or if we need to initialize start-of-day
-        current_lifetime = self._get_lifetime_value()
-        
-        if current_lifetime is not None and (
-            self._should_reset_for_new_day() or self._start_of_day_lifetime is None
-        ):
-            # First time setup - try to get the start-of-day value from history
-            try:
-                midnight_value = await self._get_lifetime_value_at_midnight()
-                if midnight_value is not None:
-                    self._start_of_day_lifetime = midnight_value
-                    self._last_reset_date = self._get_current_date_str()
-                    # Calculate initial daily value
-                    if current_lifetime >= midnight_value:
-                        self._daily_value = current_lifetime - midnight_value
-                    else:
-                        # Handle potential rollover
-                        _LOGGER.warning(
-                            "[%s] Current lifetime (%s) < midnight value (%s), treating as rollover",
-                            self.entity_id, current_lifetime, midnight_value
-                        )
-                        self._daily_value = Decimal("0.0")
-                        self._start_of_day_lifetime = current_lifetime
-                    
-                    if self.log_this_entity:
-                        _LOGGER.info(
-                            "[%s] Initialized from history: start_of_day=%s, current=%s, daily=%s", 
-                            self.entity_id, 
-                            self._start_of_day_lifetime,
-                            current_lifetime,
-                            self._daily_value
-                        )
-                else:
-                    # Fallback to current value as start of day
-                    self._reset_daily_calculation(current_lifetime)
-                    if self.log_this_entity:
-                        _LOGGER.info(
-                            "[%s] No history found, using current value as start-of-day: %s", 
-                            self.entity_id, current_lifetime
-                        )
-                        
-            except Exception as ex:
-                _LOGGER.warning(
-                    "[%s] Error during history initialization, using current value: %s", 
-                    self.entity_id, ex
-                )
-                self._reset_daily_calculation(current_lifetime)
+        # A missing snapshot, a stale date and a missing baseline all need
+        # today's history. It can be available before the first live poll.
+        if self._should_reset_for_new_day() or self._start_of_day_lifetime is None:
+            baseline = await self._get_lifetime_value_at_midnight()
+            if baseline is None:
+                baseline = self._get_lifetime_value()
+            if baseline is not None:
+                self._reset_daily_calculation(baseline)
+            else:
+                self._start_of_day_lifetime = None
+                self._daily_value = None
 
         # Set up midnight reset scheduling
         self._setup_midnight_reset()
