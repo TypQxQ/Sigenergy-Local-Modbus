@@ -852,7 +852,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         self._daily_value: Optional[Decimal] = None
         self._start_of_day_lifetime: Optional[Decimal] = None
         self._last_lifetime_value: Optional[Decimal] = None
-        self._pending_reset: Optional[Decimal] = None
+        self._pending_reset: list[Decimal] = []
         self._last_reset_date: Optional[str] = None  # Store as YYYY-MM-DD string
         
         # Sensor configuration
@@ -1065,6 +1065,10 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 
                 result = value_fn(raw_value)
             
+            # A startup zero without a trusted baseline may be a reconnect
+            # placeholder. Do not turn the next lifetime total into daily energy.
+            if result == 0 and self._start_of_day_lifetime is None:
+                return None
             return safe_decimal(result) if result is not None else None
             
         except Exception as ex:
@@ -1091,26 +1095,24 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
     def _calculate_daily_value(self, current_lifetime: Decimal) -> Optional[Decimal]:
         """Calculate the daily value from current and start-of-day lifetime values."""
         if self._start_of_day_lifetime is None:
-            self._reset_daily_calculation(current_lifetime)
-            return Decimal(0)
+            return None
 
-        # The coordinator bypasses the direct sensor's zero guard. A lower
-        # reading must advance below the previous total before we rebase.
+        # A single rebound can still be a bad sample. Require two distinct
+        # increases below the last accepted total before accepting a reset.
         previous = self._start_of_day_lifetime + (self._daily_value or Decimal(0))
-        new_day = self._should_reset_for_new_day()
-        pending = None if new_day else self._pending_reset
-        self._pending_reset = None
+        pending = self._pending_reset
+        if self._should_reset_for_new_day():
+            pending.clear()
+            self._reset_daily_calculation(max(previous, current_lifetime))
         if current_lifetime < previous:
-            if pending is None or current_lifetime <= pending:
-                self._pending_reset = current_lifetime
-                if new_day:
-                    self._reset_daily_calculation(previous)
+            if pending and current_lifetime < pending[-1]:
+                pending.clear()
+            if not pending or current_lifetime > pending[-1]:
+                pending.append(current_lifetime)
+            if len(pending) < 3:
                 return None
-            self._reset_daily_calculation(pending)
-
-        if new_day:
-            self._reset_daily_calculation(current_lifetime)
-            return Decimal(0)
+            self._reset_daily_calculation(pending[0])
+        pending.clear()
 
         # Normal calculation
         daily_value = current_lifetime - self._start_of_day_lifetime
@@ -1131,12 +1133,14 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         current_lifetime = self._get_lifetime_value()
         
         if current_lifetime is None:
-            self._pending_reset = None
+            self._pending_reset.clear()
             if self.log_this_entity:
                 _LOGGER.debug("[%s] No lifetime value available", self.entity_id)
             return
         
-        # Keep the last accepted value while a lower reading is unconfirmed.
+        # A first usable reading can arrive after setup.
+        if self._start_of_day_lifetime is None:
+            self._reset_daily_calculation(current_lifetime)
         daily_value = self._calculate_daily_value(current_lifetime)
         
         if daily_value is not None:
@@ -1211,11 +1215,15 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 if last_state.attributes:
                     start_of_day = last_state.attributes.get("start_of_day_lifetime")
                     if start_of_day is not None:
-                        self._start_of_day_lifetime = safe_decimal(start_of_day)
+                        self._start_of_day_lifetime = energy_in_kwh(start_of_day, "kWh")
                     
                     last_reset = last_state.attributes.get("last_reset_date")
                     if last_reset:
                         self._last_reset_date = last_reset
+
+                if self._should_reset_for_new_day() or self._start_of_day_lifetime is None:
+                    self._start_of_day_lifetime = None
+                    self._daily_value = None
                 
                 if self.log_this_entity:
                     _LOGGER.debug(
@@ -1235,19 +1243,33 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         # Check if midnight has passed since last update or if we need to initialize start-of-day
         current_lifetime = self._get_lifetime_value()
         
-        if (
-            not self._should_reset_for_new_day()
-            and self._start_of_day_lifetime is None
-            and current_lifetime is not None
-        ):
+        if self._should_reset_for_new_day():
+            if current_lifetime is not None:
+                self._reset_daily_calculation(current_lifetime)
+                if self.log_this_entity:
+                    _LOGGER.info(
+                        "[%s] Reset due to date change on startup", 
+                        self.entity_id
+                    )
+        elif self._start_of_day_lifetime is None and current_lifetime is not None:
             # First time setup - try to get the start-of-day value from history
             try:
                 midnight_value = await self._get_lifetime_value_at_midnight()
                 if midnight_value is not None:
                     self._start_of_day_lifetime = midnight_value
                     self._last_reset_date = self._get_current_date_str()
-                    # Apply the same guard to the first live reading below history.
-                    self._daily_value = Decimal(0)
+                    # Calculate initial daily value
+                    if current_lifetime >= midnight_value:
+                        self._daily_value = current_lifetime - midnight_value
+                    else:
+                        # Handle potential rollover
+                        _LOGGER.warning(
+                            "[%s] Current lifetime (%s) < midnight value (%s), treating as rollover",
+                            self.entity_id, current_lifetime, midnight_value
+                        )
+                        self._daily_value = Decimal("0.0")
+                        self._start_of_day_lifetime = current_lifetime
+                    
                     if self.log_this_entity:
                         _LOGGER.info(
                             "[%s] Initialized from history: start_of_day=%s, current=%s, daily=%s", 
