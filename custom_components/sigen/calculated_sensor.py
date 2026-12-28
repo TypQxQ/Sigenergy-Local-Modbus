@@ -1154,7 +1154,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 self.entity_id
             )
 
-    def _setup_midnight_reset(self) -> None:
+    def _setup_midnight_reset(self, *, reschedule: bool = False) -> None:
         """Schedule reset at midnight."""
         now = dt_util.now()
         # Calculate next midnight
@@ -1178,12 +1178,12 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 self.async_write_ha_state()
             
             # Schedule next reset
-            self._setup_midnight_reset()
+            self._setup_midnight_reset(reschedule=True)
 
         # Schedule the reset
-        self.async_on_remove(
-            async_track_point_in_time(self.hass, _handle_midnight, next_midnight)
-        )
+        self._cancel_midnight = async_track_point_in_time(self.hass, _handle_midnight, next_midnight)
+        if not reschedule:
+            self.async_on_remove(lambda: self._cancel_midnight())
         
         if self.log_this_entity:
             _LOGGER.debug(
@@ -1694,7 +1694,7 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
                         self.state_class
                     )
 
-    def _setup_midnight_reset(self) -> None:
+    def _setup_midnight_reset(self, *, reschedule: bool = False) -> None:
         """Schedule reset at midnight."""
         now = dt_util.now()
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
@@ -1717,12 +1717,12 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
             if self.log_this_entity:
                 _LOGGER.debug("[%s] _handle_midnight - Called async_write_ha_state()",
                                self.entity_id)
-            self._setup_midnight_reset()  # Schedule next reset
+            self._setup_midnight_reset(reschedule=True)  # Schedule next reset
 
         # Schedule the reset
-        self.async_on_remove(
-            async_track_point_in_time(self.hass, _handle_midnight, midnight)
-        )
+        self._cancel_midnight = async_track_point_in_time(self.hass, _handle_midnight, midnight)
+        if not reschedule:
+            self.async_on_remove(lambda: self._cancel_midnight())
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which will be added."""
