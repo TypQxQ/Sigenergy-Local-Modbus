@@ -1064,7 +1064,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 # Bridge one rejected poll at midnight, never an outage or restored state.
                 if midnight and self._last_lifetime_at is not None and self.coordinator.last_update_success:
                     max_age = min(60, 2 * self.coordinator.update_interval.total_seconds())
-                    if monotonic() - self._last_lifetime_at <= max_age:
+                    if 0 <= monotonic() - self._last_lifetime_at <= max_age:
                         return self._last_lifetime_value
                 return None
             return value
@@ -1143,7 +1143,10 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         if daily_value is not None:
             self._daily_value = daily_value
             self._last_lifetime_value = current_lifetime
-            self._last_lifetime_at = monotonic() if from_poll and current_lifetime > 0 else None
+            # Early and final publications share the same plant acquisition time.
+            self._last_lifetime_at = (
+                self.coordinator.data.get("_plant_read_at") if from_poll and current_lifetime > 0 else None
+            )
             
             if self.log_this_entity:
                 _LOGGER.debug(

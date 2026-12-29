@@ -675,6 +675,8 @@ class _ComponentGroup:
         if not keep_saved_round:
             self._read_round = None
         self._complete_poll_quality(failures)
+        # A resumed round can include words acquired before this update.
+        self._poll_quality["read_started"] = progress["started"] if progress is not None else now
         return values
 
     async def async_write(self, register_name: str, value: Any) -> None:

@@ -649,6 +649,7 @@ class TestPollTimeoutRecovery(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual({"first": 1, "middle": 2, "last": 93}, data[device])
                 self.assertEqual([], calls[device])
                 self.assertEqual(1, groups[device].poll_resumes)
+                self.assertEqual(saved["started"], groups[device].poll_diagnostics()["read_started"])
 
     async def test_caller_cancel_discards_reads_saved_around_a_deadline(self):
         for interrupts in (["both"], ["deadline", "caller"], ["caller", "caller"]):

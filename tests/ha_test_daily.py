@@ -56,7 +56,7 @@ class DailyTests(unittest.IsolatedAsyncioTestCase):
             key = desc.extra_params["register_name"]
             for reading, age, success, rollover in (
                 (0, 9, True, True), (0, 11, True, False),
-                (0, 5, False, False), (None, 5, True, False),
+                (0, 65, True, False), (0, 5, False, False), (None, 5, True, False),
                 (1, 5, True, True),
             ):
                 with (
@@ -76,8 +76,13 @@ class DailyTests(unittest.IsolatedAsyncioTestCase):
                     sensor.async_get_last_state = AsyncMock(return_value=None)
                     sensor.async_write_ha_state = Mock()
                     await sensor.async_added_to_hass()
+                    coordinator.data["_plant_read_at"] = 100
                     plant[key] = 1010
                     sensor._handle_coordinator_update()
+                    # A slow charger can cause a second publication of the same plant read.
+                    tick.return_value = 100 + age - 2
+                    sensor._handle_coordinator_update()
+                    coordinator.data["_plant_read_at"] = 100 + age - 1
                     plant[key] = reading
                     tick.return_value = 100 + age - 1
                     coordinator.last_update_success = success

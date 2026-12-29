@@ -140,6 +140,8 @@ class TestAcChargerPolling(unittest.IsolatedAsyncioTestCase):
             return {"ac_charger_charging_power": 2}
 
         def quality(device):
+            if device == "plant":
+                return {"read_started": 123.0}
             if device == "ac_charger:slow" and timed_out:
                 return {
                     "status": "partial",
@@ -163,6 +165,7 @@ class TestAcChargerPolling(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(slow_started.is_set())
             self.assertFalse(refresh.done())
             early = coordinator.notifications[-1]
+            self.assertEqual(123.0, early["_plant_read_at"])
             self.assertEqual(51, early["plant"]["soc"])
             self.assertEqual({"power": 3}, early["inverters"]["inverter"])
             self.assertEqual({}, early["ac_chargers"]["slow"])
@@ -174,6 +177,7 @@ class TestAcChargerPolling(unittest.IsolatedAsyncioTestCase):
             release_slow.set()
             await asyncio.gather(refresh, return_exceptions=True)
 
+        self.assertEqual(123.0, coordinator.data["_plant_read_at"])
         self.assertEqual({"current_limit": 6}, coordinator.data["ac_chargers"]["slow"])
         self.assertTrue(coordinator.data["_sensors_initialized"])
         hub.registers["soc"] = 52
