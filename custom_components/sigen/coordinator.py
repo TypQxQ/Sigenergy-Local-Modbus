@@ -241,7 +241,6 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                 sensors_initialized = self.data.get("_sensors_initialized", False) if self.data else False
                 snapshot = {
                     "plant": plant_data,
-                    "_plant_read_at": device_timings["plant"].get("read_started"),
                     "inverters": inverter_data,
                     "ac_chargers": ac_charger_data,
                     "dc_chargers": dc_charger_data,
@@ -320,7 +319,6 @@ class SigenergyDataUpdateCoordinator(DataUpdateCoordinator):
                 unstarted_ac = [name for name in self.hub.ac_charger_connections if name not in ac_tasks]
                 partial = {
                     "plant": plant_data,
-                    "_plant_read_at": device_timings["plant"].get("read_started"),
                     "inverters": completed_data(inverter_tasks),
                     "ac_chargers": completed_data(ac_tasks) | {name: {} for name in unstarted_ac},
                     "dc_chargers": completed_data(dc_tasks),

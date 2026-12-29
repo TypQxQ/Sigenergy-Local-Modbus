@@ -843,7 +843,6 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         self._daily_value: Optional[Decimal] = None
         self._start_of_day_lifetime: Optional[Decimal] = None
         self._last_lifetime_value: Optional[Decimal] = None
-        self._last_lifetime_at: float | None = None
         self._last_reset_date: Optional[str] = None  # Store as YYYY-MM-DD string
         
         # Sensor configuration
@@ -1030,7 +1029,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             return None
 
 
-    def _get_lifetime_value(self, *, midnight: bool = False) -> Optional[Decimal]:
+    def _get_lifetime_value(self) -> Optional[Decimal]:
         """Get the current lifetime value from coordinator data."""
         if not hasattr(self.entity_description, 'value_fn'):
             return None
@@ -1061,11 +1060,6 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             if value == 0 and (
                 (self._last_lifetime_value or 0) > 0 or (self._start_of_day_lifetime or 0) > 0
             ):
-                # Bridge one rejected poll at midnight, never an outage or restored state.
-                if midnight and self._last_lifetime_at is not None and self.coordinator.last_update_success:
-                    max_age = min(60, 2 * self.coordinator.update_interval.total_seconds())
-                    if 0 <= monotonic() - self._last_lifetime_at <= max_age:
-                        return self._last_lifetime_value
                 return None
             return value
             
@@ -1128,7 +1122,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         
         return daily_value
 
-    def _update_from_coordinator(self, *, from_poll: bool = False) -> None:
+    def _update_from_coordinator(self) -> None:
         """Update sensor value from coordinator data."""
         current_lifetime = self._get_lifetime_value()
         
@@ -1143,10 +1137,6 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         if daily_value is not None:
             self._daily_value = daily_value
             self._last_lifetime_value = current_lifetime
-            # Early and final publications share the same plant acquisition time.
-            self._last_lifetime_at = (
-                self.coordinator.data.get("_plant_read_at") if from_poll and current_lifetime > 0 else None
-            )
             
             if self.log_this_entity:
                 _LOGGER.debug(
@@ -1179,7 +1169,10 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 _LOGGER.debug("[%s] Midnight reset triggered at %s", self.entity_id, current_time)
             
             # Get current lifetime value and reset
-            current_lifetime = self._get_lifetime_value(midnight=True)
+            current_lifetime = self._get_lifetime_value()
+            if current_lifetime is None and (self._last_lifetime_value or 0) > 0:
+                # Count energy since the last valid reading towards the new day.
+                current_lifetime = self._last_lifetime_value
             if current_lifetime is not None:
                 self._reset_daily_calculation(current_lifetime)
                 self.async_write_ha_state()
@@ -1299,9 +1292,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        if not self.coordinator.last_update_success:
-            self._last_lifetime_at = None
-        self._update_from_coordinator(from_poll=self.coordinator.last_update_success)
+        self._update_from_coordinator()
         super()._handle_coordinator_update()
 
     @property
