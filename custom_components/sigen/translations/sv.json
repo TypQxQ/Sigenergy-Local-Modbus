@@ -26,7 +26,7 @@
         "title": "Konfigurera Sigenergy-anläggningen",
         "description": "Konfigurera en ny Sigenergy-anläggning för övervakning och styrning via Home Assistant. Anläggningens Modbus-ID sätts automatiskt till 247.",
         "data": {
-          "host": "Huvudväxelriktarens IP-adress",
+          "host": "Adress (huvudväxelriktarens IP-adress)",
           "port": "Port (standard: 502)",
           "inverter_slave_ids": "Växelriktarens enhets-ID (standard: 1)",
           "ac_charger_slave_ids": "Enhets-ID:n för AC-laddare (ange flera med kommatecken eller lämna tomt)",
@@ -57,7 +57,7 @@
         "title": "Konfigurera Sigenergy-växelriktare",
         "description": "Konfigurera ytterligare en Sigenergy-växelriktare i samma anläggning.",
         "data": {
-          "host": "Växelriktarens IP-adress",
+          "host": "Adress (växelriktarens IP-adress)",
           "port": "Port (standard: 502)",
           "slave_id": "Enhets-ID (1–246)"
         }
@@ -66,7 +66,7 @@
         "title": "Konfigurera AC-laddare från Sigenergy",
         "description": "Konfigurera en AC-laddare från Sigenergy. Ange adress och port för Modbus-servern (huvudväxelriktaren) samt AC-laddarens enhets-ID.",
         "data": {
-          "host": "AC-laddarens IP-adress",
+          "host": "Adress (AC-laddarens IP-adress)",
           "port": "Port (standard: 502)",
           "slave_id": "Enhets-ID (1–246)"
         }
@@ -153,7 +153,7 @@
         "title": "Ändra inställningar för Sigenergy-anläggning",
         "description": "Ändra anslutningsuppgifter och uppdateringsintervall för anläggningen.",
         "data": {
-          "host": "IP-adress",
+          "host": "Adress (IP-adress)",
           "port": "Port",
           "read_only": "Skrivskyddat läge",
           "scan_interval": "Uppdateringsintervall (sekunder)",
@@ -168,7 +168,7 @@
         "description": "Ändra anslutningsuppgifter för växelriktaren eller ta bort den från anläggningen.",
         "data": {
           "remove_device": "Ta bort denna växelriktare",
-          "host": "IP-adress",
+          "host": "Adress (IP-adress)",
           "port": "Port",
           "slave_id": "Enhets-ID"
         }
@@ -178,7 +178,7 @@
         "description": "Ändra anslutningsuppgifter för AC-laddaren eller ta bort den från anläggningen.",
         "data": {
           "remove_device": "Ta bort denna AC-laddare",
-          "host": "IP-adress",
+          "host": "Adress (IP-adress)",
           "port": "Port",
           "slave_id": "Enhets-ID"
         }
@@ -211,7 +211,7 @@
       },
       "power_flow_settings": {
         "title": "Effektflödesindikatorer",
-        "description": "Hysteres gäller bara indikatorer som visar på eller av. Effekt- och energivärden påverkas inte.",
+        "description": "Hysteresen är valfri och gäller bara indikatorer som visar på eller av. Effekt- och energivärden påverkas inte.",
         "data": {
           "power_flow_hysteresis": "Aktivera hysteres",
           "power_flow_on_w": "Slå på över (W)",
@@ -300,7 +300,7 @@
         "name": "Dagens nätexport"
       },
       "plant_daily_third_party_inverter_energy_from_lifetime": {
-        "name": "Dagens produktion från extern växelriktare"
+        "name": "Dagens solproduktion från extern växelriktare"
       },
       "power": {
         "name": "Effekt"
@@ -324,7 +324,7 @@
         }
       },
       "plant_photovoltaic_power": {
-        "name": "Total soleffekt inklusive externa växelriktare"
+        "name": "Total soleffekt"
       },
       "plant_grid_import_power": {
         "name": "Importeffekt från elnätet"
@@ -336,7 +336,7 @@
         "name": "Förbrukningseffekt"
       },
       "plant_daily_pv_energy": {
-        "name": "Dagens solproduktion från Sigenergys växelriktare"
+        "name": "Dagens solproduktion från Sigenergy"
       },
       "plant_daily_battery_charge_energy": {
         "name": "Dagens laddenergi till batteriet"
@@ -1380,10 +1380,10 @@
         "name": "Återläst börvärde för effektfaktor"
       },
       "inverter_daily_pv_energy": {
-        "name": "Dagens solel"
+        "name": "Dagens solproduktion"
       },
       "inverter_accumulated_pv_energy": {
-        "name": "Total solel"
+        "name": "Total solproduktion"
       },
       "ac_charger_system_state": {
         "name": "Systemstatus",
@@ -1869,7 +1869,7 @@
       "message": "Resultatet är okänt. Laddaren svarade varken på kommandot eller på en automatisk omsändning, och dess läge kunde inte läsas."
     },
     "command_unconfirmed": {
-      "message": "Enheten kvitterade skrivningen, men en ny avläsning kunde inte bekräfta värdet."
+      "message": "Skrivningen kvitterades, men kunde inte bekräftas med en ny matchande avläsning."
     },
     "command_read_only": {
       "message": "Det går inte att skriva till enheten i skrivskyddat läge."
@@ -1881,7 +1881,7 @@
       "message": "Kan inte ställa in laddströmmen på {value} A. Ange ett värde mellan 6 och {maximum} A."
     },
     "invalid_reactive_power_gradient": {
-      "message": "Det går inte att ställa in ändringshastigheten för reaktiv effekt på {value} %/s. Ange ett värde mellan 0 och 5 %/s."
+      "message": "Det går inte att ställa in regleringsgradienten för reaktiv effekt på {value} %/s. Ange ett värde mellan 0 och 5 %/s."
     },
     "invalid_pcc_power_factor": {
       "message": "Det går inte att ställa in effektfaktorn i anslutningspunkten (PCC) på {value}. Ange ett värde från -0,999 till -0,8 eller från 0,8 till 1."
@@ -1899,7 +1899,7 @@
       "message": "Sigenergy ESS-posten {config_entry_id} är inte inläst."
     },
     "invalid_pv_string_names": {
-      "message": "Ange strängnummer och namn per växelriktare i fältet {field}. Använd växelriktarens serienummer som nyckel."
+      "message": "Fältet {field} måste koppla växelriktarnas serienummer till kartor med PV-strängnummer och namn."
     }
   },
   "services": {
@@ -1908,20 +1908,20 @@
       "description": "Tar bort den lagrade gränsen för batteriets laddning, batteriets urladdning, solcellseffekt, nätimport, nätexport eller PCS-effekt så att ingen gräns är inställd."
     },
     "set_pv_string_names": {
-      "name": "Namnge solcellssträngar",
-      "description": "Ger solcellssträngarna namn från en annan integration, till exempel mySigen-tillägget. Dina egna enhetsnamn har företräde. Entitets-ID:n ändras inte.",
+      "name": "Ange namn på PV-strängar",
+      "description": "Ger PV-strängenheter namn från en annan integration, till exempel mySigen-tillägget. Ett namn du själv ger en enhet gäller alltid. Entitets-ID ändras inte.",
       "fields": {
         "config_entry_id": {
           "name": "Anläggning",
-          "description": "Konfigurationspost för Sigenergy ESS-anläggningen."
+          "description": "Sigenergy ESS-anläggningens post."
         },
         "names": {
           "name": "Namn",
-          "description": "Ange namnen per serienummer och strängnummer. För varje angiven växelriktare återgår utelämnade strängar till standardnamnet. Ett tomt objekt för en växelriktare återställer alla dess strängnamn."
+          "description": "Namn per växelriktarens serienummer och PV-strängnummer. Varje växelriktare som anges får exakt dessa namn; strängar som utelämnas, och en tom karta, får tillbaka standardnamnet."
         },
         "previous_names": {
           "name": "Tidigare namn",
-          "description": "Tidigare enhetsnamn. Om enheten fortfarande har något av dessa namn tas det bort så att det nya namnet visas."
+          "description": "Namn som tidigare satts som enhetens eget namn. Där enhetens eget namn fortfarande är ett av dem rensas det så att det nya namnet syns."
         }
       }
     }
