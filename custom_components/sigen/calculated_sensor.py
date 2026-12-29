@@ -1055,7 +1055,13 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 
                 result = value_fn(raw_value)
             
-            return safe_decimal(result) if result is not None else None
+            value = safe_decimal(result) if result is not None else None
+            # A transient lifetime zero must not replace a positive counter or restored baseline.
+            if value == 0 and (
+                (self._last_lifetime_value or 0) > 0 or (self._start_of_day_lifetime or 0) > 0
+            ):
+                return None
+            return value
             
         except Exception as ex:
             _LOGGER.warning(
