@@ -1,9 +1,11 @@
 import unittest
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.core import State
 
+from custom_components.sigen import calculated_sensor as calc
 from custom_components.sigen.calculated_sensor import SigenergyCalculatedSensors, SigenergyLifetimeDailySensor
 from custom_components.sigen.const import DEVICE_TYPE_PLANT
 
@@ -47,3 +49,34 @@ class DailyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(sensor.native_value, 5)
                 self.assertEqual([read(v) for v in (1005, 0, 0, 1006)], [5, 5, 5, 6])
                 self.assertEqual([read(v) for v in (1, 4)], [0, 3])
+
+    async def test_midnight_falls_back_to_last_positive_lifetime(self):
+        midnight = datetime(2026, 1, 2, tzinfo=UTC)
+        for desc in SigenergyCalculatedSensors.PLANT_LIFETIME_DAILY_SENSORS:
+            key = desc.extra_params["register_name"]
+            for reading, expected in ((0, 5), (None, 5), (1013, 2)):
+                with (
+                    self.subTest(key=key, reading=reading),
+                    patch.object(calc.dt_util, "now", return_value=midnight - timedelta(hours=2)) as clock,
+                    patch.object(calc, "async_track_point_in_time") as timer,
+                ):
+                    plant = {key: 1000}
+                    coordinator = Mock(data={"plant": plant}, last_update_success=True)
+                    sensor = SigenergyLifetimeDailySensor(
+                        coordinator, desc, "Plant", DEVICE_TYPE_PLANT, device_info={"name": "Plant"}
+                    )
+                    sensor.entity_id = f"sensor.{desc.key}"
+                    sensor.hass = Mock()
+                    sensor.async_get_last_state = AsyncMock(return_value=None)
+                    sensor.async_write_ha_state = Mock()
+                    await sensor.async_added_to_hass()
+                    plant[key] = 1010
+                    sensor._handle_coordinator_update()
+                    plant[key] = reading
+                    clock.return_value = midnight
+                    timer.call_args.args[1](midnight)
+                    self.assertEqual(sensor.native_value, 0)
+                    clock.return_value += timedelta(hours=2)
+                    plant[key] = 1015
+                    sensor._handle_coordinator_update()
+                    self.assertEqual(sensor.native_value, expected)

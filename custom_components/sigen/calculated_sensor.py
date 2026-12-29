@@ -1170,6 +1170,9 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Get current lifetime value and reset
             current_lifetime = self._get_lifetime_value()
+            if current_lifetime is None and (self._last_lifetime_value or 0) > 0:
+                # Count energy since the last valid reading towards the new day.
+                current_lifetime = self._last_lifetime_value
             if current_lifetime is not None:
                 self._reset_daily_calculation(current_lifetime)
                 self.async_write_ha_state()
