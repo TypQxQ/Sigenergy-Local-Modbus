@@ -1,8 +1,9 @@
 """Names for PV string devices supplied by another integration.
 
 The ``sigen.set_pv_string_names`` action stores names per config entry and uses
-them as the PV string device's default ``name``. A name the user gives the
-device (``name_by_user``) always wins. Entity IDs keep the "<inverter> PV<n>"
+them in the PV string device's default ``name`` as "<inverter> PV <name>", so
+each string stays tied to its inverter. A name the user gives the device
+(``name_by_user``) always wins. Entity IDs keep the "<inverter> PV<n>"
 form: an entity that is not registered yet is added while its device carries
 the default name, and the stored name is applied right after.
 """
@@ -38,6 +39,13 @@ def storage_key(entry_id: str) -> str:
 def default_pv_string_name(device_name: str, pv_idx: int) -> str:
     """Return the built-in PV string device name used for names and IDs."""
     return f"{device_name} PV{pv_idx}"
+
+
+def pv_string_device_name(device_name: str, pv_idx: int, supplied: str | None) -> str:
+    """Return the default device name: "<inverter> PV <supplied>" or "<inverter> PV<n>"."""
+    if supplied:
+        return f"{device_name} PV {supplied}"
+    return default_pv_string_name(device_name, pv_idx)
 
 
 def pv_string_identifier(entry_id: str, inverter_device_id: str, pv_idx: int) -> tuple[str, str]:
@@ -231,8 +239,8 @@ def apply_to_devices(
                 continue
             changes: dict[str, Any] = {}
             if serial in named:
-                wanted = names.get(serial, {}).get(pv_idx) or default_pv_string_name(
-                    device_name, pv_idx
+                wanted = pv_string_device_name(
+                    device_name, pv_idx, names.get(serial, {}).get(pv_idx)
                 )
                 if device.name != wanted:
                     changes["name"] = wanted

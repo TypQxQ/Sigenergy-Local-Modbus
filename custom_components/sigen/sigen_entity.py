@@ -29,7 +29,7 @@ from .common import (
     generate_unique_entity_id,
     get_entity_register_support,
 )
-from .pv_string_names import apply_to_device, default_pv_string_name
+from .pv_string_names import apply_to_device, pv_string_device_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -176,7 +176,7 @@ class SigenergyEntity(CoordinatorEntity):
 
     @property
     def device_info(self) -> DeviceInfo | None:
-        """Return device info, with a supplied PV string name as default name.
+        """Return device info, with a supplied PV string name in the default name.
 
         Home Assistant builds a new entity's ID from its device's name, so an
         entity that is not registered yet keeps "<inverter> PV<n>" here. The
@@ -188,7 +188,8 @@ class SigenergyEntity(CoordinatorEntity):
         name = self._supplied_pv_string_name()
         if name is None or not self._is_registered():
             return info
-        return DeviceInfo(**{**info, "name": name})
+        return DeviceInfo(**{**info, "name": pv_string_device_name(
+            self._device_name, self._pv_string_idx, name)})
 
     async def async_added_to_hass(self) -> None:
         """Give a PV string device its supplied name once the entity is added."""
@@ -199,8 +200,8 @@ class SigenergyEntity(CoordinatorEntity):
         if names is None or not names.names:
             return
         entry = self.registry_entry
-        wanted = self._supplied_pv_string_name() or default_pv_string_name(
-            self._device_name, self._pv_string_idx
+        wanted = pv_string_device_name(
+            self._device_name, self._pv_string_idx, self._supplied_pv_string_name()
         )
         apply_to_device(
             dr.async_get(self.hass), entry.device_id if entry else None, wanted

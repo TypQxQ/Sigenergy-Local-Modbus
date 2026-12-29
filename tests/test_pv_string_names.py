@@ -137,19 +137,24 @@ class PlantTest(unittest.IsolatedAsyncioTestCase):
 class TestSetPVStringNames(PlantTest):
     async def test_set_names_as_default_name_with_string_keys_or_integers(self):
         await self.call({SERIAL: {"1": "Rear roof", 2: " Garage "}})
-        self.assertEqual("Rear roof", self.pv1.name)
-        self.assertEqual("Garage", self.pv2.name)
+        self.assertEqual("Sigen Inverter PV Rear roof", self.pv1.name)
+        self.assertEqual("Sigen Inverter PV Garage", self.pv2.name)
         self.assertIsNone(self.pv1.name_by_user)
         self.assertEqual("Second PV1", self.other.name)
         self.assertEqual({"names": {SERIAL: {"1": "Rear roof", "2": "Garage"}}},
                          Store.saved["sigen.pv_string_names.entry1"])
 
+    async def test_same_name_on_two_inverters_keeps_each_inverter_in_the_name(self):
+        await self.call({SERIAL: {1: "North"}, OTHER: {1: "North"}})
+        self.assertEqual("Sigen Inverter PV North", self.pv1.name)
+        self.assertEqual("Second PV North", self.other.name)
+
     async def test_replace_resets_strings_left_out_and_leaves_other_inverters(self):
         await self.call({SERIAL: {"1": "Rear roof", "2": "Garage"}, OTHER: {"1": "Shed"}})
         await self.call({SERIAL: {"2": "Carport"}})
         self.assertEqual("Sigen Inverter PV1", self.pv1.name)
-        self.assertEqual("Carport", self.pv2.name)
-        self.assertEqual("Shed", self.other.name)
+        self.assertEqual("Sigen Inverter PV Carport", self.pv2.name)
+        self.assertEqual("Second PV Shed", self.other.name)
         self.assertEqual({SERIAL: {2: "Carport"}, OTHER: {1: "Shed"}}, self.names.names)
 
     async def test_empty_map_and_blank_names_restore_the_default_names(self):
@@ -177,7 +182,7 @@ class TestSetPVStringNames(PlantTest):
         inverters = self.mod.known_inverters(self.coordinator.data,
                                              self.coordinator.hub.inverter_connections)
         self.mod.apply_to_devices(self.registry, ENTRY, inverters, self.names.names, device_id)
-        self.assertEqual("Rear roof", self.pv1.name)
+        self.assertEqual("Sigen Inverter PV Rear roof", self.pv1.name)
         self.assertEqual("Sigen Inverter PV2", self.pv2.name)
         updates = len(self.registry.updates)
         self.mod.apply_to_devices(self.registry, ENTRY, inverters, self.names.names, device_id)
@@ -186,7 +191,7 @@ class TestSetPVStringNames(PlantTest):
     async def test_user_name_wins_and_is_kept(self):
         self.pv1.name_by_user = "My own name"
         await self.call({SERIAL: {"1": "Rear roof"}}, previous={SERIAL: {"1": "Old add-on name"}})
-        self.assertEqual("Rear roof", self.pv1.name)
+        self.assertEqual("Sigen Inverter PV Rear roof", self.pv1.name)
         self.assertEqual("My own name", self.pv1.name_by_user)
 
     async def test_handover_clears_only_the_matching_user_name_in_the_same_call(self):
@@ -195,8 +200,8 @@ class TestSetPVStringNames(PlantTest):
         self.other.name_by_user = "Shed"
         await self.call({SERIAL: {"1": "Rear roof", "2": "Garage"}},
                         previous={SERIAL: {"1": "Rear roof", "2": "Garage"}, OTHER: {"1": "Shed"}})
-        self.assertEqual(("Rear roof", None), (self.pv1.name, self.pv1.name_by_user))
-        self.assertEqual(("Garage", "Renamed by user"), (self.pv2.name, self.pv2.name_by_user))
+        self.assertEqual(("Sigen Inverter PV Rear roof", None), (self.pv1.name, self.pv1.name_by_user))
+        self.assertEqual(("Sigen Inverter PV Garage", "Renamed by user"), (self.pv2.name, self.pv2.name_by_user))
         # A handover for an inverter not in names clears only the user name.
         self.assertEqual(("Second PV1", None), (self.other.name, self.other.name_by_user))
         self.assertEqual(1, sum(1 for device_id_, changes in self.registry.updates
@@ -207,7 +212,7 @@ class TestSetPVStringNames(PlantTest):
             await self.call({"UNKNOWN": {"1": "Nowhere"}, SERIAL: {"3": "No string", "x": "Bad",
                                                                   "0": "Zero", "1": "Rear roof"}})
         self.assertEqual({SERIAL: {1: "Rear roof"}}, self.names.names)
-        self.assertEqual("Rear roof", self.pv1.name)
+        self.assertEqual("Sigen Inverter PV Rear roof", self.pv1.name)
         text = "\n".join(logs.output)
         self.assertIn("UNKNOWN", text)
         self.assertIn("PV string 3", text)
@@ -217,7 +222,7 @@ class TestSetPVStringNames(PlantTest):
         del self.coordinator.data["inverters"]["Sigen Inverter"]["inverter_pv_string_count"]
         await self.call({SERIAL: {"1": "Rear roof", "2": "Garage"}})
         self.assertEqual({SERIAL: {1: "Rear roof", 2: "Garage"}}, self.names.names)
-        self.assertEqual(("Rear roof", "Garage"), (self.pv1.name, self.pv2.name))
+        self.assertEqual(("Sigen Inverter PV Rear roof", "Sigen Inverter PV Garage"), (self.pv1.name, self.pv2.name))
 
     async def test_invalid_entry_raises_service_validation_error(self):
         cases = {
@@ -274,7 +279,7 @@ def entity_scope(entity_registry, device_registry):
         "CoordinatorEntity": CoordinatorEntity, "callback": lambda f: f, "DeviceInfo": dict,
         "async_get_entity_registry": lambda _hass: entity_registry,
         "apply_to_device": mod.apply_to_device,
-        "default_pv_string_name": mod.default_pv_string_name,
+        "pv_string_device_name": mod.pv_string_device_name,
         "DOMAIN": "sigen",
         "dr": SimpleNamespace(async_get=lambda _hass: device_registry),
     }
@@ -332,7 +337,7 @@ class TestPVStringEntities(unittest.IsolatedAsyncioTestCase):
         # Not registered yet: HA derives the new entity ID from this device name.
         self.assertEqual("Sigen Inverter PV1", entity.device_info["name"])
         self.entities.registered.add(("sensor", "sigen", unique_id))
-        self.assertEqual("Rear roof", entity.device_info["name"])
+        self.assertEqual("Sigen Inverter PV Rear roof", entity.device_info["name"])
         self.assertEqual({("sigen", f"{ENTRY}_sigen_inverter_pv1")},
                          entity.device_info["identifiers"])
         self.assertEqual(unique_id, self.entity()._attr_unique_id)
@@ -346,7 +351,7 @@ class TestPVStringEntities(unittest.IsolatedAsyncioTestCase):
         await entity.async_added_to_hass()
         await entity.async_added_to_hass()
         self.assertTrue(entity.base_added)
-        self.assertEqual("Rear roof", self.device.name)
+        self.assertEqual("Sigen Inverter PV Rear roof", self.device.name)
         self.assertEqual(1, len(self.devices.updates))
 
     async def test_other_entities_never_touch_device_names(self):
