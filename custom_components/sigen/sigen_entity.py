@@ -29,7 +29,11 @@ from .common import (
     generate_unique_entity_id,
     get_entity_register_support,
 )
-from .pv_string_names import apply_to_device, pv_string_device_name
+from .pv_string_names import (
+    ATTR_PV_STRING_NAME,
+    apply_to_device,
+    pv_string_device_name,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,6 +90,9 @@ class SigenergyEntity(CoordinatorEntity):
     """Base representation of a Sigenergy entity."""
 
     _attr_has_entity_name = True  # Use default HA entity naming
+    # The supplied PV string name is for cards and other integrations to read
+    # live; history doesn't need a copy of it.
+    _unrecorded_attributes = frozenset({ATTR_PV_STRING_NAME})
 
     def __init__(
         self,
@@ -163,6 +170,15 @@ class SigenergyEntity(CoordinatorEntity):
         return names.name_for_inverter(
             self.coordinator.data, self._device_name, self._pv_string_idx
         )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Add the supplied PV string name, so readers needn't parse the device name."""
+        attributes = super().extra_state_attributes
+        name = self._supplied_pv_string_name()
+        if name is None:
+            return attributes
+        return {**(attributes or {}), ATTR_PV_STRING_NAME: name}
 
     def _is_registered(self) -> bool:
         """Return whether this entity already has an entity registry entry."""

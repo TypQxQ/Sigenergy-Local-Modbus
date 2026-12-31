@@ -49,7 +49,8 @@ def base_entity_class():
         def __init__(self, coordinator):
             self.coordinator = coordinator
 
-    scope = {"CoordinatorEntity": CoordinatorEntity, "callback": lambda func: func}
+    scope = {"CoordinatorEntity": CoordinatorEntity, "callback": lambda func: func,
+             "ATTR_PV_STRING_NAME": "pv_string_name"}
     common = ast.parse((COMPONENT / "common.py").read_text(encoding="utf-8"))
     helpers = [node for node in common.body if isinstance(node, ast.FunctionDef)
                and node.name in {"generate_unique_entity_id", "generate_device_id"}]

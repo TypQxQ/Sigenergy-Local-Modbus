@@ -2,7 +2,9 @@
 
 The ``sigen.set_pv_string_names`` action stores names per config entry and uses
 them in the PV string device's default ``name`` as "<inverter> PV <name>", so
-each string stays tied to its inverter. A name the user gives the device
+each string stays tied to its inverter. A leading "PV" in the name is left out
+of the device name. The name as supplied is also the ``pv_string_name``
+attribute of the string's entities, for cards and other integrations. A name the user gives the device
 (``name_by_user``) always wins. Entity IDs keep the "<inverter> PV<n>"
 form: an entity that is not registered yet is added while its device carries
 the default name, and the stored name is applied right after.
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 import logging
+import re
 from typing import Any
 
 from .const import DOMAIN
@@ -22,6 +25,12 @@ ATTR_NAMES = "names"
 ATTR_PREVIOUS_NAMES = "previous_names"
 RUNTIME_KEY = "pv_string_names"
 STORAGE_VERSION = 1
+# State attribute that carries the supplied name on a PV string's entities.
+ATTR_PV_STRING_NAME = "pv_string_name"
+
+# A leading "PV" word in a supplied name, e.g. "PV North", "PV-2" or "pv1".
+# "PVC roof" keeps its letters.
+_LEADING_PV = re.compile(r"^pv(?:[\s\-_:]+|(?=\d))", re.IGNORECASE)
 
 # {inverter serial: {string number: name}}
 PVNames = dict[str, dict[int, str]]
@@ -41,10 +50,16 @@ def default_pv_string_name(device_name: str, pv_idx: int) -> str:
     return f"{device_name} PV{pv_idx}"
 
 
+def _without_leading_pv(supplied: str) -> str:
+    """Drop a leading "PV" word so the device name doesn't say "PV PV"."""
+    stripped = _LEADING_PV.sub("", supplied, count=1).strip()
+    return stripped or supplied
+
+
 def pv_string_device_name(device_name: str, pv_idx: int, supplied: str | None) -> str:
     """Return the default device name: "<inverter> PV <supplied>" or "<inverter> PV<n>"."""
     if supplied:
-        return f"{device_name} PV {supplied}"
+        return f"{device_name} PV {_without_leading_pv(supplied)}"
     return default_pv_string_name(device_name, pv_idx)
 
 

@@ -144,6 +144,21 @@ class TestSetPVStringNames(PlantTest):
         self.assertEqual({"names": {SERIAL: {"1": "Rear roof", "2": "Garage"}}},
                          Store.saved["sigen.pv_string_names.entry1"])
 
+    async def test_leading_pv_word_is_not_doubled_in_the_device_name(self):
+        await self.call({SERIAL: {1: "PV North", 2: "pv-2"}, OTHER: {1: "PVC roof"}})
+        self.assertEqual("Sigen Inverter PV North", self.pv1.name)
+        self.assertEqual("Sigen Inverter PV 2", self.pv2.name)
+        self.assertEqual("Second PV PVC roof", self.other.name)
+        # The supplied name itself is stored as given.
+        self.assertEqual({SERIAL: {1: "PV North", 2: "pv-2"}, OTHER: {1: "PVC roof"}},
+                         self.names.names)
+
+    def test_a_bare_pv_name_is_kept(self):
+        self.assertEqual("Sigen Inverter PV PV", self.mod.pv_string_device_name(
+            "Sigen Inverter", 1, "PV"))
+        self.assertEqual("Sigen Inverter PV1", self.mod.pv_string_device_name(
+            "Sigen Inverter", 1, None))
+
     async def test_same_name_on_two_inverters_keeps_each_inverter_in_the_name(self):
         await self.call({SERIAL: {1: "North"}, OTHER: {1: "North"}})
         self.assertEqual("Sigen Inverter PV North", self.pv1.name)
@@ -275,11 +290,16 @@ def entity_scope(entity_registry, device_registry):
         async def async_added_to_hass(self):
             self.base_added = True
 
+        @property
+        def extra_state_attributes(self):
+            return getattr(self, "_attr_extra_state_attributes", None)
+
     scope = {
         "CoordinatorEntity": CoordinatorEntity, "callback": lambda f: f, "DeviceInfo": dict,
         "async_get_entity_registry": lambda _hass: entity_registry,
         "apply_to_device": mod.apply_to_device,
         "pv_string_device_name": mod.pv_string_device_name,
+        "ATTR_PV_STRING_NAME": mod.ATTR_PV_STRING_NAME,
         "DOMAIN": "sigen",
         "dr": SimpleNamespace(async_get=lambda _hass: device_registry),
     }
@@ -353,6 +373,28 @@ class TestPVStringEntities(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(entity.base_added)
         self.assertEqual("Sigen Inverter PV Rear roof", self.device.name)
         self.assertEqual(1, len(self.devices.updates))
+
+    def test_supplied_name_is_an_unrecorded_attribute(self):
+        entity = self.entity()
+        self.assertIsNone(entity.extra_state_attributes)
+        entity._attr_extra_state_attributes = {"other": 1}
+        self.assertEqual({"other": 1}, entity.extra_state_attributes)
+        self.names.names = {SERIAL: {1: "PV North"}}
+        self.assertEqual({"other": 1, "pv_string_name": "PV North"},
+                         entity.extra_state_attributes)
+        self.assertIsNone(self.entity(pv_idx=2).extra_state_attributes)
+        self.assertIn("pv_string_name", self.cls._unrecorded_attributes)
+
+    def test_renamed_device_still_exposes_the_supplied_name(self):
+        self.names.names = {SERIAL: {1: "North"}}
+        self.device.name_by_user = "Roof, north side"
+        self.assertEqual({"pv_string_name": "North"}, self.entity().extra_state_attributes)
+
+    def test_entities_outside_pv_strings_get_no_name_attribute(self):
+        self.names.names = {SERIAL: {1: "North"}}
+        entity = self.entity()
+        entity._pv_string_idx = None
+        self.assertIsNone(entity.extra_state_attributes)
 
     async def test_other_entities_never_touch_device_names(self):
         self.names.names = {SERIAL: {1: "Rear roof"}}

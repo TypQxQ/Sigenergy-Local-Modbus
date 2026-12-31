@@ -42,6 +42,7 @@ from .common import (
     safe_decimal,
     safe_float,
 )
+from .pv_string_names import ATTR_PV_STRING_NAME
 from .sigen_entity import SigenergyEntity # Import the new base class
 from .pv_restore import (
     ENERGY_TO_KWH, RecorderJobProgress, choose_restore, energy_in_kwh,
@@ -807,7 +808,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
 
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_should_poll = False
-    _unrecorded_attributes = frozenset({"current_lifetime"})
+    _unrecorded_attributes = frozenset({"current_lifetime", ATTR_PV_STRING_NAME})
 
     def __init__(
         self,
@@ -1306,6 +1307,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         attrs = {
+            **(super().extra_state_attributes or {}),
             "last_reset_date": self._last_reset_date,
         }
         
@@ -2085,6 +2087,7 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes of the sensor."""
         return {
+            **(super().extra_state_attributes or {}),
             "source_entity": self._source_entity_id,
         }
 
