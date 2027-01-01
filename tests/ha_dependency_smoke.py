@@ -51,7 +51,7 @@ async def check_daily_energy_restore():
         await sensor.async_added_to_hass()
         assert sensor.native_value == 5
         assert sensor.extra_state_attributes == {**baseline, "current_lifetime": "105"}
-        assert sensor._unrecorded_attributes == frozenset({"current_lifetime"})
+        assert sensor._unrecorded_attributes == frozenset({"current_lifetime", "pv_string_name"})
 
 
 async def main():

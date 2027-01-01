@@ -1233,16 +1233,10 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         # Check if midnight has passed since last update or if we need to initialize start-of-day
         current_lifetime = self._get_lifetime_value()
         
-        if self._should_reset_for_new_day():
-            if current_lifetime is not None:
-                self._reset_daily_calculation(current_lifetime)
-                if self.log_this_entity:
-                    _LOGGER.info(
-                        "[%s] Reset due to date change on startup", 
-                        self.entity_id
-                    )
-        elif self._start_of_day_lifetime is None and current_lifetime is not None:
-            # First time setup - try to get the start-of-day value from history
+        if self._start_of_day_lifetime is None and current_lifetime is not None:
+            # No saved baseline (first start, or a state without one): try the
+            # start-of-day value from history. A sensor without a saved state
+            # also has no reset date, so this must come before the new-day check.
             try:
                 midnight_value = await self._get_lifetime_value_at_midnight()
                 if midnight_value is not None:
@@ -1283,6 +1277,14 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                     self.entity_id, ex
                 )
                 self._reset_daily_calculation(current_lifetime)
+        elif self._should_reset_for_new_day():
+            if current_lifetime is not None:
+                self._reset_daily_calculation(current_lifetime)
+                if self.log_this_entity:
+                    _LOGGER.info(
+                        "[%s] Reset due to date change on startup", 
+                        self.entity_id
+                    )
 
         # Set up midnight reset scheduling
         self._setup_midnight_reset()

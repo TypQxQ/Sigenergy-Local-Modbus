@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -80,3 +81,39 @@ class DailyTests(unittest.IsolatedAsyncioTestCase):
                     plant[key] = 1015
                     sensor._handle_coordinator_update()
                     self.assertEqual(sensor.native_value, expected)
+
+    async def test_first_start_takes_the_baseline_from_midnight_history(self):
+        """A sensor without a saved state starts from today's midnight reading."""
+        for desc in SigenergyCalculatedSensors.PLANT_LIFETIME_DAILY_SENSORS:
+            key = desc.extra_params["register_name"]
+            for saved, midnight_value, expected in (
+                (None, Decimal("1000"), 15),
+                (None, None, 0),
+                # A state saved without a baseline also uses history.
+                (State("sensor.x", "3", {"last_reset_date": "2026-01-01"}), Decimal("1000"), 15),
+                # A saved baseline from yesterday still resets without history.
+                (State("sensor.x", "3", {"last_reset_date": "2026-01-01",
+                                         "start_of_day_lifetime": "990"}), Decimal("1000"), 0),
+            ):
+                with self.subTest(key=key, saved=saved, midnight=midnight_value):
+                    coordinator = SimpleNamespace(
+                        hub=SimpleNamespace(config_entry=SimpleNamespace(entry_id="test")),
+                        data={"plant": {key: 1015}},
+                        async_add_listener=Mock(),
+                    )
+                    sensor = SigenergyLifetimeDailySensor(
+                        coordinator, desc, "Plant", DEVICE_TYPE_PLANT, device_info={"name": "Plant"}
+                    )
+                    sensor.entity_id = f"sensor.{desc.key}"
+                    sensor._get_current_date_str = lambda: "2026-01-02"
+                    sensor._setup_midnight_reset = Mock()
+                    sensor.async_get_last_state = AsyncMock(return_value=saved)
+                    history = AsyncMock(return_value=midnight_value)
+                    sensor._get_lifetime_value_at_midnight = history
+                    await sensor.async_added_to_hass()
+                    self.assertEqual(sensor.native_value, expected)
+                    self.assertEqual(sensor._last_reset_date, "2026-01-02")
+                    if saved is not None and "start_of_day_lifetime" in saved.attributes:
+                        history.assert_not_awaited()
+                    else:
+                        history.assert_awaited_once()
