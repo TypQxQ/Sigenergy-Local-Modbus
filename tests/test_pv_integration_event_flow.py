@@ -83,6 +83,16 @@ class PVIntegrationEventFlowTests(unittest.TestCase):
     def assert_area(self, sensor, kw_seconds):
         self.assertLess(abs(sensor._state - Decimal(str(kw_seconds)) / 3600), Decimal("1e-24"))
 
+    def test_subsecond_change_keeps_integrating_constant_power(self):
+        sensor = _EventSensor()
+        sensor._schedule_max_sub_interval_exceeded_if_state_is_numeric(sensor.current_source)
+        sensor.change(_snapshot("1", 0), _snapshot("2", 0.5), 0.5)
+        self.assertTrue(sensor.scheduled[0].cancelled)
+        sensor.fire_timer(30.5)
+        self.assert_area(sensor, 61)
+        sensor.fire_timer(60.5)
+        self.assert_area(sensor, 121)
+
     def test_event_after_two_seconds_integrates_and_rearms_timer(self):
         sensor = _EventSensor()
         sensor._schedule_max_sub_interval_exceeded_if_state_is_numeric(sensor.current_source)

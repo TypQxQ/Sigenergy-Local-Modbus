@@ -34,7 +34,7 @@ from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.history import state_changes_during_period
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_VALUES_TO_INIT, DEFAULT_MIN_INTEGRATION_TIME, DEVICE_TYPE_PLANT
+from .const import CONF_VALUES_TO_INIT, DEFAULT_MIN_INTEGRATION_TIME, DEVICE_TYPE_INVERTER, DEVICE_TYPE_PLANT
 from .modbusregisterdefinitions import ENUM_SENSOR_STATES, enum_sensor_options
 
 from .common import (
@@ -42,6 +42,7 @@ from .common import (
     safe_decimal,
     safe_float,
 )
+from .pv_string_names import ATTR_PV_STRING_NAME
 from .sigen_entity import SigenergyEntity # Import the new base class
 from .pv_restore import (
     ENERGY_TO_KWH, RecorderJobProgress, choose_restore, energy_in_kwh,
@@ -97,8 +98,10 @@ class SigenergyCalculations:
         if minutes is None:
             return None
         try:
-            hours = int(minutes) // 60
-            return f"GMT{'+' if hours >= 0 else ''}{hours}"
+            offset = int(minutes)
+            hours, remainder = divmod(abs(offset), 60)
+            suffix = f":{remainder:02d}" if remainder else ""
+            return f"GMT{'-' if offset < 0 else '+'}{hours}{suffix}"
         except (ValueError, TypeError):
             return None
 
@@ -437,6 +440,7 @@ class SigenergyCalculations:
         coordinator_data: Optional[Dict[str, Any]],
         energy_key: str,
         log_prefix: str,
+        hub=None,
     ) -> Optional[Decimal]:
         """Helper function to calculate total energy across all inverters for a given key."""
         if coordinator_data is None or "inverters" not in coordinator_data:
@@ -456,37 +460,21 @@ class SigenergyCalculations:
             _LOGGER.debug("[%s] Inverter data is empty", log_prefix)
             return None # No inverters found
 
-        for inverter_name, inverter_data in inverters_data.items():
-            raw = inverter_data.get(energy_key)
-            if raw is None:
-                _LOGGER.debug(
-                    "[%s] Missing '%s' for inverter %s",
-                    log_prefix,
-                    energy_key,
-                    inverter_name,
-                )
+        # Only explicitly unsupported registers may be omitted from a total.
+        names = hub.inverter_connections if hub is not None else inverters_data
+        for inverter_name in names:
+            if hub is not None and hub.get_register_support(
+                DEVICE_TYPE_INVERTER, inverter_name, energy_key
+            ) is False:
                 continue
+            raw = (inverters_data.get(inverter_name) or {}).get(energy_key)
+            if raw is None:
+                return None
             energy_value = safe_decimal(raw)
-            if energy_value is not None:
-                try:
-                    total_energy += energy_value
-                    valid_sample_count += 1
-                except (ValueError, TypeError, InvalidOperation) as e:
-                    _LOGGER.warning(
-                        "[%s] Invalid energy value '%s' for key '%s' in inverter %s: %s",
-                        log_prefix,
-                        energy_value,
-                        energy_key,
-                        inverter_name,
-                        e
-                    )
-            else:
-                _LOGGER.debug(
-                    "[%s] Could not convert '%s' for inverter %s",
-                    log_prefix,
-                    raw,
-                    inverter_name,
-                )
+            if energy_value is None or not energy_value.is_finite():
+                return None
+            total_energy += energy_value
+            valid_sample_count += 1
 
         # All inverters offline/missing → report unavailable, not 0
         if valid_sample_count == 0:
@@ -535,7 +523,8 @@ class SigenergyCalculations:
         return SigenergyCalculations._calculate_total_inverter_energy(
             coordinator_data,
             "inverter_ess_daily_charge_energy",
-            "CS][Daily Batt Charge"
+            "CS][Daily Batt Charge",
+            (extra_params or {}).get("hub"),
         )
 
     @staticmethod
@@ -548,7 +537,8 @@ class SigenergyCalculations:
         return SigenergyCalculations._calculate_total_inverter_energy(
             coordinator_data,
             "inverter_ess_daily_discharge_energy",
-            "CS][Daily Batt Discharge"
+            "CS][Daily Batt Discharge",
+            (extra_params or {}).get("hub"),
         )
 
     @staticmethod
@@ -736,7 +726,8 @@ class SigenergyCalculations:
         return SigenergyCalculations._calculate_total_inverter_energy(
             coordinator_data,
             "inverter_daily_pv_energy",
-            "CS][Daily PV"
+            "CS][Daily PV",
+            (extra_params or {}).get("hub"),
         )
 
     @staticmethod
@@ -817,6 +808,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
 
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_should_poll = False
+    _unrecorded_attributes = frozenset({"current_lifetime", ATTR_PV_STRING_NAME})
 
     def __init__(
         self,
@@ -917,10 +909,6 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 microsecond=0
             )
             
-            # If we're very close to midnight, look at yesterday's midnight
-            if (now - midnight_today).total_seconds() < 300:  # Within 5 minutes of midnight
-                midnight_today = midnight_today - timedelta(days=1)
-            
             # Get recorder instance
             recorder_instance = get_instance(self.hass)
             if not recorder_instance:
@@ -930,7 +918,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Primary: Look for state at midnight (±30 minutes window)
             start_time = midnight_today - timedelta(minutes=30)  # 23:30
-            end_time = midnight_today + timedelta(minutes=30)    # 00:30
+            end_time = min(now, midnight_today + timedelta(minutes=30))
             
             if self.log_this_entity:
                 _LOGGER.debug(
@@ -987,8 +975,8 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             states_dict = await recorder_instance.async_add_executor_job(
                 state_changes_during_period,
                 self.hass,
-                start_time,
-                end_time,
+                dt_util.as_utc(start_time),
+                dt_util.as_utc(end_time),
                 source_entity_id
             )
             
@@ -1001,22 +989,26 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Find the state closest to the target time
             closest_state = None
+            target_value = None
             closest_time_diff = None
             
             for state in states:
                 if state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, None):
                     continue
                     
+                value = energy_in_kwh(state.state, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+                if value is None:
+                    continue
+
                 time_diff = abs((state.last_reported - target_time).total_seconds())
                 
                 if closest_time_diff is None or time_diff < closest_time_diff:
                     closest_state = state
+                    target_value = value
                     closest_time_diff = time_diff
             
             if closest_state is None:
                 return None
-            
-            target_value = safe_decimal(closest_state.state)
             
             if self.log_this_entity:
                 _LOGGER.info(
@@ -1064,7 +1056,13 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 
                 result = value_fn(raw_value)
             
-            return safe_decimal(result) if result is not None else None
+            value = safe_decimal(result) if result is not None else None
+            # A transient lifetime zero must not replace a positive counter or restored baseline.
+            if value == 0 and (
+                (self._last_lifetime_value or 0) > 0 or (self._start_of_day_lifetime or 0) > 0
+            ):
+                return None
+            return value
             
         except Exception as ex:
             _LOGGER.warning(
@@ -1154,7 +1152,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                 self.entity_id
             )
 
-    def _setup_midnight_reset(self) -> None:
+    def _setup_midnight_reset(self, *, reschedule: bool = False) -> None:
         """Schedule reset at midnight."""
         now = dt_util.now()
         # Calculate next midnight
@@ -1173,17 +1171,20 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
             
             # Get current lifetime value and reset
             current_lifetime = self._get_lifetime_value()
+            if current_lifetime is None and (self._last_lifetime_value or 0) > 0:
+                # Count energy since the last valid reading towards the new day.
+                current_lifetime = self._last_lifetime_value
             if current_lifetime is not None:
                 self._reset_daily_calculation(current_lifetime)
                 self.async_write_ha_state()
             
             # Schedule next reset
-            self._setup_midnight_reset()
+            self._setup_midnight_reset(reschedule=True)
 
         # Schedule the reset
-        self.async_on_remove(
-            async_track_point_in_time(self.hass, _handle_midnight, next_midnight)
-        )
+        self._cancel_midnight = async_track_point_in_time(self.hass, _handle_midnight, next_midnight)
+        if not reschedule:
+            self.async_on_remove(lambda: self._cancel_midnight())
         
         if self.log_this_entity:
             _LOGGER.debug(
@@ -1232,16 +1233,10 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
         # Check if midnight has passed since last update or if we need to initialize start-of-day
         current_lifetime = self._get_lifetime_value()
         
-        if self._should_reset_for_new_day():
-            if current_lifetime is not None:
-                self._reset_daily_calculation(current_lifetime)
-                if self.log_this_entity:
-                    _LOGGER.info(
-                        "[%s] Reset due to date change on startup", 
-                        self.entity_id
-                    )
-        elif self._start_of_day_lifetime is None and current_lifetime is not None:
-            # First time setup - try to get the start-of-day value from history
+        if self._start_of_day_lifetime is None and current_lifetime is not None:
+            # No saved baseline (first start, or a state without one): try the
+            # start-of-day value from history. A sensor without a saved state
+            # also has no reset date, so this must come before the new-day check.
             try:
                 midnight_value = await self._get_lifetime_value_at_midnight()
                 if midnight_value is not None:
@@ -1282,6 +1277,14 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
                     self.entity_id, ex
                 )
                 self._reset_daily_calculation(current_lifetime)
+        elif self._should_reset_for_new_day():
+            if current_lifetime is not None:
+                self._reset_daily_calculation(current_lifetime)
+                if self.log_this_entity:
+                    _LOGGER.info(
+                        "[%s] Reset due to date change on startup", 
+                        self.entity_id
+                    )
 
         # Set up midnight reset scheduling
         self._setup_midnight_reset()
@@ -1306,6 +1309,7 @@ class SigenergyLifetimeDailySensor(SigenergyEntity, RestoreSensor):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         attrs = {
+            **(super().extra_state_attributes or {}),
             "last_reset_date": self._last_reset_date,
         }
         
@@ -1694,7 +1698,7 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
                         self.state_class
                     )
 
-    def _setup_midnight_reset(self) -> None:
+    def _setup_midnight_reset(self, *, reschedule: bool = False) -> None:
         """Schedule reset at midnight."""
         now = dt_util.now()
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
@@ -1717,12 +1721,12 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
             if self.log_this_entity:
                 _LOGGER.debug("[%s] _handle_midnight - Called async_write_ha_state()",
                                self.entity_id)
-            self._setup_midnight_reset()  # Schedule next reset
+            self._setup_midnight_reset(reschedule=True)  # Schedule next reset
 
         # Schedule the reset
-        self.async_on_remove(
-            async_track_point_in_time(self.hass, _handle_midnight, midnight)
-        )
+        self._cancel_midnight = async_track_point_in_time(self.hass, _handle_midnight, midnight)
+        if not reschedule:
+            self.async_on_remove(lambda: self._cancel_midnight())
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which will be added."""
@@ -1954,6 +1958,7 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
         time_since_last = (now - self._last_integration_time).total_seconds()
 
         if time_since_last < DEFAULT_MIN_INTEGRATION_TIME:
+            self._schedule_max_sub_interval_exceeded_if_state_is_numeric(new_state)
             if self.log_this_entity:
                 _LOGGER.debug("Skipping integration for %s, interval too short: %.2fs", self.name, time_since_last)
             return
@@ -2084,6 +2089,7 @@ class SigenergyIntegrationSensor(SigenergyEntity, RestoreSensor):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes of the sensor."""
         return {
+            **(super().extra_state_attributes or {}),
             "source_entity": self._source_entity_id,
         }
 

@@ -3,10 +3,16 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import probatio
+from homeassistant.core import State
 from homeassistant.helpers import config_validation as cv
 
+from custom_components.sigen.calculated_sensor import (
+    SigenergyCalculatedSensors,
+    SigenergyLifetimeDailySensor,
+)
 from custom_components.sigen.config_flow import SigenergyConfigFlow, SigenergyOptionsFlowHandler
 from custom_components.sigen.const import (
     CONF_HOST,
@@ -14,6 +20,7 @@ from custom_components.sigen.const import (
     CONF_PORT,
     CONF_READ_ONLY,
     CONF_SCAN_INTERVAL,
+    DEVICE_TYPE_PLANT,
     DOMAIN,
 )
 
@@ -24,7 +31,31 @@ def form_field_names(form):
     return {field["name"] for field in fields}
 
 
+async def check_daily_energy_restore():
+    """Restore the daily baseline without needing the live lifetime attribute."""
+    for description in SigenergyCalculatedSensors.PLANT_LIFETIME_DAILY_SENSORS:
+        register = description.extra_params["register_name"]
+        coordinator = SimpleNamespace(
+            hub=SimpleNamespace(config_entry=SimpleNamespace(entry_id="test")),
+            data={"plant": {register: 105}},
+            async_add_listener=Mock(),
+        )
+        sensor = SigenergyLifetimeDailySensor(
+            coordinator, description, "Plant", DEVICE_TYPE_PLANT, device_info={"name": "Plant"}
+        )
+        sensor.entity_id = f"sensor.{description.key}"
+        baseline = {"last_reset_date": "2026-01-02", "start_of_day_lifetime": "100"}
+        sensor._get_current_date_str = lambda: "2026-01-02"
+        sensor._setup_midnight_reset = Mock()
+        sensor.async_get_last_state = AsyncMock(return_value=State(sensor.entity_id, "2", baseline))
+        await sensor.async_added_to_hass()
+        assert sensor.native_value == 5
+        assert sensor.extra_state_attributes == {**baseline, "current_lifetime": "105"}
+        assert sensor._unrecorded_attributes == frozenset({"current_lifetime", "pv_string_name"})
+
+
 async def main():
+    await check_daily_energy_restore()
     setup = SigenergyConfigFlow()
     setup.flow_id = "sigen-setup-smoke"
     setup.handler = DOMAIN
@@ -60,4 +91,7 @@ async def main():
 
 
 if __name__ == "__main__":
+    import unittest
+
     asyncio.run(main())
+    unittest.main(module=None, argv=["unittest", "discover", "-s", "tests", "-p", "ha_test_*.py"])

@@ -186,6 +186,20 @@ or with the **Operating mode** select of the
 [Sigenergy ESS – mySigen cloud](https://github.com/TypQxQ/Sigenergy-Local-Modbus-mySigen)
 add-on.
 
+A user [reported three more things](https://github.com/TypQxQ/Sigenergy-Local-Modbus/discussions/413)
+from one system. Check them on your own plant:
+
+- **The app can take control back.** Choosing Sigen AI mode in the mySigen app
+  ended Remote EMS within about six seconds and turned **Remote EMS** off by
+  itself.
+- **Turning on Remote EMS without choosing a mode can stop export.** The plant
+  went to **PCS Remote Control**, and export fell from 2.85 kW to almost zero
+  while solar was still producing. Choosing **Maximum Self Consumption**
+  restored it within about eight seconds. Choose a mode right after turning
+  Remote EMS on.
+- **Command Discharging (ESS First) can stop solar.** Solar read 0 kW for as
+  long as the mode ran. **Command Discharging (PV First)** kept solar running.
+
 ### Power limits and battery charge levels
 
 A power limit sets the most power that can flow. A **grid** limit applies

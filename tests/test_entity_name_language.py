@@ -47,7 +47,8 @@ def entity_class(scope):
         def translation_placeholders(self):
             return getattr(self.entity_description, "translation_placeholders", {})
 
-    scope.update(CoordinatorEntity=CoordinatorEntity, callback=lambda f: f)
+    scope.update(CoordinatorEntity=CoordinatorEntity, callback=lambda f: f,
+                 ATTR_PV_STRING_NAME="pv_string_name")
     common = ast.parse((COMPONENT / "common.py").read_text(encoding="utf-8"))
     nodes = [n for n in common.body if isinstance(n, ast.FunctionDef)
              and n.name in {"generate_unique_entity_id", "generate_device_id"}]

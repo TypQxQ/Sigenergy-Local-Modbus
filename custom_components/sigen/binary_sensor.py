@@ -177,6 +177,8 @@ class SigenergyBinarySensor(SigenergyEntity, BinarySensorEntity):
                 if thresholds is None:
                     return None if power is None else power > 0.01
             elif thresholds is None:
+                if plant_data.get(self.entity_description.source_key) is None:
+                    return None
                 if self.entity_description.value_fn is None:
                     _LOGGER.error("[%s] value_fn is not defined", self.entity_id)
                     return None
